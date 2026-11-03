@@ -23,11 +23,12 @@ const TONE_MAP = {
 };
 
 export default function StatusBadge({ status }) {
-  const dot = TONE_MAP[status.toLowerCase()] ?? 'bg-slate-400';
+  const label = typeof status === 'string' && status.trim() ? status : 'Não informado';
+  const dot = TONE_MAP[label.toLowerCase()] ?? 'bg-slate-400';
   return (
     <span className="inline-flex items-center gap-1.5 rounded-sm border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] font-medium uppercase text-slate-700">
       <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
-      {status}
+      {label}
     </span>
   );
 }

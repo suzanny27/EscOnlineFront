@@ -10,14 +10,16 @@ export default function StudentInfo({ matricula }) {
 
   useEffect(() => {
     let active = true;
+    setStudent(null);
+    setLoading(true);
+    setError('');
+
     if (!matricula || !Number.isInteger(Number(matricula))) {
-      setStudent(null);
       setLoading(false);
       setError('Informe uma matrícula válida.');
       return undefined;
     }
 
-    setLoading(true);
     listarAlunos()
       .then((alunos) => {
         if (!active) return;
@@ -26,7 +28,10 @@ export default function StudentInfo({ matricula }) {
         setError(aluno ? '' : 'Aluno não encontrado na lista retornada pelo backend.');
       })
       .catch((cause) => {
-        if (active) setError(cause.response?.data?.message || 'Não foi possível carregar os dados do aluno.');
+        if (active) {
+          setStudent(null);
+          setError(cause.response?.data?.message || cause.message || 'Não foi possível carregar os dados do aluno.');
+        }
       })
       .finally(() => {
         if (active) setLoading(false);

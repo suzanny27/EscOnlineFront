@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Plus, Search, GraduationCap, User, Heart, Briefcase, ArrowUpRight, Trash2 } from 'lucide-react';
 import PageHeader from '../../components/PageHeader';
 import StatusBadge from '../../components/StatusBadge';
@@ -21,8 +21,6 @@ export default function Cadastros() {
   const [novoCadastroAberto, setNovoCadastroAberto] = useState(false);
   const [fichaAberta, setFichaAberta] = useState(null);
   const [actionError, setActionError] = useState('');
-
-  useEffect(() => { refresh(); }, [refresh]);
 
   const dadosPorAba = {
     alunos: { lista: alunos, resumo: resumoAluno },
@@ -75,7 +73,14 @@ export default function Cadastros() {
 
       <section className="rounded-2xl border border-slate-200 bg-surface-card p-5 shadow-card sm:p-6">
         {loading && <p className="mb-4 text-sm text-slate-500">Carregando cadastros do backend...</p>}
-        {error && <p role="alert" className="mb-4 text-sm text-amber-700">{error}</p>}
+        {error && (
+          <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+            <span>Não foi possível carregar os cadastros: {error}</span>
+            <button type="button" onClick={refresh} disabled={loading} className="font-semibold underline disabled:opacity-50">
+              Tentar novamente
+            </button>
+          </div>
+        )}
         {actionError && <p role="alert" className="mb-4 text-sm text-rose-700">{actionError}</p>}
         <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div className="inline-flex flex-wrap gap-1 rounded-lg bg-surface-muted p-1">
@@ -156,7 +161,7 @@ export default function Cadastros() {
               {filtered.length === 0 && (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-sm text-slate-400">
-                    Nenhuma pessoa encontrada para "{query}".
+                    {error ? 'Os registros não estão disponíveis enquanto a API estiver com erro.' : `Nenhuma pessoa encontrada para "${query}".`}
                   </td>
                 </tr>
               )}
@@ -192,6 +197,11 @@ export default function Cadastros() {
               </button>
             </li>
           ))}
+          {filtered.length === 0 && (
+            <li className="py-8 text-center text-sm text-slate-400">
+              {error ? 'Os registros não estão disponíveis enquanto a API estiver com erro.' : `Nenhuma pessoa encontrada para "${query}".`}
+            </li>
+          )}
         </ul>
       </section>
 

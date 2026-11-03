@@ -1,13 +1,11 @@
 import axios from 'axios';
 
-const API_URL = import.meta.env.VITE_API_URL?.replace(/\/+$/, '');
-
-if (!API_URL) {
-  throw new Error('VITE_API_URL não configurada.');
-}
+const DEFAULT_API_URL = 'https://aluno-online-1.onrender.com';
+const configuredApiUrl = (import.meta.env?.VITE_API_URL || DEFAULT_API_URL).trim().replace(/\/+$/, '');
+const API_URL = configuredApiUrl.replace(/(?:\/api)+$/i, '');
 
 const api = axios.create({
-  baseURL: API_URL,
+  baseURL: `${API_URL}/api`,
   timeout: 15000,
 });
 
@@ -16,13 +14,15 @@ api.interceptors.response.use(
   (error) => {
     const status = error.response?.status;
     const messages = {
+      401: 'Credenciais inválidas ou sessão expirada.',
       400: 'Verifique os dados informados.',
       403: 'Você não tem permissão para realizar esta ação.',
       404: 'O registro solicitado não foi encontrado.',
       409: 'CPF ou e-mail já cadastrado.',
       500: 'Erro interno do servidor.',
     };
-    if (!error.response) error.message = 'Não foi possível conectar ao backend.';
+    if (error.code === 'ECONNABORTED') error.message = 'A API demorou para responder. Tente novamente.';
+    else if (!error.response) error.message = 'Não foi possível conectar à API. Verifique a disponibilidade do backend e a configuração de CORS.';
     else if (!error.response.data?.message && messages[status]) error.message = messages[status];
     return Promise.reject(error);
   },

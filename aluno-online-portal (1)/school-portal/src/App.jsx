@@ -119,16 +119,6 @@ export default function App() {
     ? { name: 'Responsável', subtitle: loginIdentifier ? `ID ${loginIdentifier}` : '', initials: 'R' }
     : { name: 'Aluno', subtitle: loginIdentifier ? `Matrícula ${loginIdentifier}` : '', initials: 'A' };
 
-  function handleLogin(selectedRole, identifier) {
-    setRole(selectedRole);
-    setLoginIdentifier(identifier);
-    setIsAuthenticated(true);
-    if (selectedRole === 'professor') setActivePage('turmas');
-    else if (selectedRole === 'gestao') setActivePage('home');
-    else if (selectedRole === 'responsavel') setActivePage('inicio');
-    else setActivePage('inicio');
-  }
-
   function handleNavigate(page) {
     setActivePage(currentPages[page] ? page : Object.keys(currentPages)[0]);
     setSidebarOpen(false);
@@ -143,7 +133,7 @@ export default function App() {
   }
 
   if (!isAuthenticated) {
-    return <Login onLogin={handleLogin} />;
+    return <Login />;
   }
 
   const PageComponent = currentPages[activePage]?.component ?? Object.values(currentPages)[0].component;

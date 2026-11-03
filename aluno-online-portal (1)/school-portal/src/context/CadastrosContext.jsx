@@ -38,9 +38,26 @@ export function CadastrosProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const refresh = useCallback(async () => {
-      setLoading(true);
-      setError('');
-      const results = await Promise.allSettled([
+    setLoading(true);
+    setError('');
+    setAlunos([]);
+    setProfessores([]);
+    setResponsaveis([]);
+    setFuncionarios([]);
+    setTurmas([]);
+
+    try {
+      const [
+        alunosApi,
+        turmasApi,
+        professoresApi,
+        responsaveisApi,
+        vinculosApi,
+        aulasApi,
+        coordenadoresApi,
+        diretoresApi,
+        secretariosApi,
+      ] = await Promise.all([
         listarAlunos(),
         listarTurmas(),
         listarProfessores(),
@@ -52,26 +69,17 @@ export function CadastrosProvider({ children }) {
         listarSecretarios(),
       ]);
 
-      const [alunosResult, turmasResult, professoresResult, responsaveisResult, vinculosResult,
-        aulasResult, coordenadoresResult, diretoresResult, secretariosResult] = results;
-      const value = (result) => result.status === 'fulfilled' ? result.value : [];
-      const erroLeitura = results.some((result) => result.status === 'rejected');
-      const turmasApi = value(turmasResult);
-      const vinculos = value(vinculosResult);
-      const aulas = value(aulasResult);
-
       setTurmas(turmasApi);
-      setAlunos(value(alunosResult).map((aluno) => ({
+      setAlunos(alunosApi.map((aluno) => ({
         ...aluno,
         id: `A-${aluno.matricula}`,
         matricula: String(aluno.matricula),
         nomeCompleto: aluno.nome,
         turmaId: aluno.turma?.idTurma,
         ano: aluno.turma?.anoSerie ?? '',
-        status: 'Ativo',
       })));
-      setProfessores(value(professoresResult).map((professor) => {
-        const turmasDoProfessor = aulas
+      setProfessores(professoresApi.map((professor) => {
+        const turmasDoProfessor = aulasApi
           .filter((vinculo) => vinculo.professor?.idProfessor === professor.idProfessor)
           .map((vinculo) => vinculo.turma)
           .filter(Boolean);
@@ -82,16 +90,15 @@ export function CadastrosProvider({ children }) {
           nomeCompleto: professor.nome,
           turmas: turmasDoProfessor,
           turmasIds: turmasDoProfessor.map((turma) => String(turma.idTurma)),
-          disciplinas: aulas
+          disciplinas: aulasApi
             .filter((vinculo) => vinculo.professor?.idProfessor === professor.idProfessor)
             .map((vinculo) => vinculo.disciplina?.nome)
             .filter(Boolean)
             .join(', '),
-          status: 'Ativo',
         };
       }));
-      setResponsaveis(value(responsaveisResult).map((responsavel) => {
-        const vinculo = vinculos.find((item) => item.responsavel?.idResponsavel === responsavel.idResponsavel);
+      setResponsaveis(responsaveisApi.map((responsavel) => {
+        const vinculo = vinculosApi.find((item) => item.responsavel?.idResponsavel === responsavel.idResponsavel);
         return {
           ...responsavel,
           id: `R-${responsavel.idResponsavel}`,
@@ -99,17 +106,24 @@ export function CadastrosProvider({ children }) {
           nomeCompleto: responsavel.nome,
           parentesco: vinculo?.parentesco ?? '',
           alunoVinculado: vinculo?.aluno?.nome ?? '',
-          status: 'Ativo',
         };
       }));
       setFuncionarios([
-        ...value(coordenadoresResult).map((item) => ({ ...item, backendId: item.id, id: `C-${item.id}`, matricula: String(item.id), nomeCompleto: item.nome, cargo: 'Coordenador(a)', status: 'Ativo' })),
-        ...value(diretoresResult).map((item) => ({ ...item, backendId: item.id, id: `D-${item.id}`, matricula: String(item.id), nomeCompleto: item.nome, cargo: 'Diretor(a)', status: 'Ativo' })),
-        ...value(secretariosResult).map((item) => ({ ...item, backendId: item.id, id: `S-${item.id}`, matricula: String(item.id), nomeCompleto: item.nome, cargo: 'Secretário(a) escolar', status: 'Ativo' })),
+        ...coordenadoresApi.map((item) => ({ ...item, backendId: item.id, id: `C-${item.id}`, matricula: String(item.id), nomeCompleto: item.nome, cargo: 'Coordenador(a)' })),
+        ...diretoresApi.map((item) => ({ ...item, backendId: item.id, id: `D-${item.id}`, matricula: String(item.id), nomeCompleto: item.nome, cargo: 'Diretor(a)' })),
+        ...secretariosApi.map((item) => ({ ...item, backendId: item.id, id: `S-${item.id}`, matricula: String(item.id), nomeCompleto: item.nome, cargo: 'Secretário(a) escolar' })),
       ]);
-      if (erroLeitura) setError('Algumas listas não puderam ser carregadas do backend.');
+    } catch (cause) {
+      setAlunos([]);
+      setProfessores([]);
+      setResponsaveis([]);
+      setFuncionarios([]);
+      setTurmas([]);
+      setError(cause.response?.data?.message || cause.message || 'Não foi possível carregar os cadastros do backend.');
+    } finally {
       setLoading(false);
-    }, []);
+    }
+  }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
 

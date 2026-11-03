@@ -1,7 +1,7 @@
-# Aluno Online — Portal (Mock Frontend)
+# Aluno Online — Frontend
 
-Recriação em React + Vite + Tailwind CSS do layout enviado, com dados fictícios
-no lugar de qualquer informação pessoal real presente nos prints originais.
+Aplicação frontend em React, Vite e Tailwind CSS para o portal Aluno Online.
+Os dados acadêmicos vêm da API configurada por `VITE_API_URL`.
 
 ## Como rodar
 
@@ -19,13 +19,29 @@ npm run build
 npm run preview
 ```
 
+## API e autenticação
+
+Configure `VITE_API_URL` com a origem do backend, por exemplo:
+
+```env
+VITE_API_URL=https://aluno-online-1.onrender.com
+```
+
+O cliente acrescenta `/api` uma única vez. Não inclua credenciais ou segredos
+em variáveis `VITE_*`; seus valores são incorporados ao bundle do navegador.
+
+O backend atualmente não documenta nem implementa um endpoint de login. A tela
+não valida senhas localmente e não concede acesso até a API disponibilizar um
+contrato de autenticação. Para integrar o login são necessários o método e a
+rota, o formato do corpo de credenciais, a resposta com identidade/perfil
+autoritativo e o mecanismo acordado para sessão/token, expiração e logout.
+
 ## Estrutura
 
 ```
 src/
   components/   -> Button, Card, Navbar, Sidebar, Modal (reutilizáveis)
   pages/        -> Login, Dashboard, StudentInfo, Partners, Feedback
-  data/         -> mockData.js (dados fictícios de demonstração)
   App.jsx       -> orquestra autenticação e navegação (useState, sem router)
   index.css     -> Tailwind + estilos base
 ```
@@ -44,12 +60,6 @@ src/
 > CSS). Foi interpretado como `#2250c8`, o valor coerente com a escala de
 > azuis fornecida (`#4a77c6`, `#1e478f`, `#0058f3`). Ajuste em
 > `tailwind.config.js` se o valor pretendido era outro.
-
-## Dados
-
-Todos os dados de aluno, escola, notícias e boletim em `src/data/mockData.js`
-são fictícios — nenhuma informação real de pessoa, matrícula, e-mail ou
-endereço dos prints originais foi reproduzida no código.
 
 ## Observações de acessibilidade e estados
 

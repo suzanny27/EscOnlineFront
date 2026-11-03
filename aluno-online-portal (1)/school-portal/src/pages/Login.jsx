@@ -1,8 +1,5 @@
 import React, { useState } from 'react';
 import { GraduationCap, Presentation, Heart, Building2, ChevronRight, ChevronLeft } from 'lucide-react';
-import Button from '../components/Button';
-
-const TEST_ACCESS_PASSWORD = 'portal-teste-2026';
 
 const roles = [
   {
@@ -39,21 +36,8 @@ const roles = [
   },
 ];
 
-export default function Login({ onLogin }) {
+export default function Login() {
   const [selectedRole, setSelectedRole] = useState(null);
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-
-  function handleSubmit(e) {
-    e.preventDefault();
-    if (password !== TEST_ACCESS_PASSWORD) {
-      setError('Senha de teste incorreta.');
-      return;
-    }
-    setError('');
-    onLogin(selectedRole, username.trim());
-  }
 
   const role = roles.find((r) => r.key === selectedRole);
 
@@ -74,6 +58,10 @@ export default function Login({ onLogin }) {
         </div>
 
         <div className="bg-white rounded-xl2 border border-white/10 shadow-card-hover p-7 sm:p-8">
+          <p role="status" className="mb-5 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+            O backend ainda não oferece um endpoint de login. Nenhuma senha será validada no navegador e nenhum acesso será concedido.
+          </p>
+
           {!selectedRole ? (
             <>
               <h1 className="text-xl font-bold text-slate-800 mb-1">Quem está acessando?</h1>
@@ -96,10 +84,10 @@ export default function Login({ onLogin }) {
               </div>
             </>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-4">
               <button
                 type="button"
-                onClick={() => { setSelectedRole(null); setError(''); }}
+                onClick={() => setSelectedRole(null)}
                 className="flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-slate-600 mb-1"
               >
                 <ChevronLeft size={14} />
@@ -108,7 +96,7 @@ export default function Login({ onLogin }) {
 
               <div>
                 <h1 className="text-xl font-bold text-slate-800">Entrar como {role.label.toLowerCase()}</h1>
-                <p className="text-sm text-slate-400 mt-0.5">Digite seus dados de acesso.</p>
+                <p className="text-sm text-slate-400 mt-0.5">O acesso será habilitado quando a autenticação do backend estiver disponível.</p>
               </div>
 
               <div>
@@ -118,11 +106,9 @@ export default function Login({ onLogin }) {
                 <input
                   id="username"
                   type="text"
-                  value={username}
-                  onChange={(e) => { setUsername(e.target.value); setError(''); }}
+                  disabled
                   className={`w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none transition-colors focus:ring-2 ${role.ring}`}
                   placeholder="Digite sua matrícula"
-                  required
                 />
               </div>
 
@@ -133,23 +119,20 @@ export default function Login({ onLogin }) {
                 <input
                   id="password"
                   type="password"
-                  value={password}
-                  onChange={(e) => { setPassword(e.target.value); setError(''); }}
+                  disabled
                   className={`w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none transition-colors focus:ring-2 ${role.ring}`}
                   placeholder="••••••••"
-                  required
                 />
               </div>
 
-              {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
-
               <button
-                type="submit"
-                className={`w-full text-white font-semibold py-2.5 rounded-lg transition-colors ${role.button}`}
+                type="button"
+                disabled
+                className={`w-full cursor-not-allowed rounded-lg py-2.5 font-semibold text-white opacity-60 ${role.button}`}
               >
-                Entrar
+                Login indisponível
               </button>
-            </form>
+            </div>
           )}
         </div>
       </div>
