@@ -30,9 +30,11 @@ VITE_API_URL=https://aluno-online-1.onrender.com
 O cliente acrescenta `/api` uma única vez. Não inclua credenciais ou segredos
 em variáveis `VITE_*`; seus valores são incorporados ao bundle do navegador.
 
-O login envia `email` e `senha` para `POST /auth/login`. Por padrão, esse
-endpoint usa `http://localhost:8081`; configure `VITE_AUTH_API_URL` para apontar
-para outra origem. A resposta deve conter `token`, `id` e `perfil`. O token é
+O login envia `email` e `senha` para `POST /auth/login`. Por padrão, usa a
+mesma origem configurada em `VITE_API_URL` (Render no exemplo acima). Para
+desenvolvimento local, configure `VITE_AUTH_API_URL=http://localhost:8081`;
+também é possível definir essa variável para outra origem. A resposta deve
+conter `token`, `id` e `perfil`. O token é
 mantido em `sessionStorage` durante a sessão do navegador e enviado como
 `Authorization: Bearer ...` nas chamadas à API de dados.
 

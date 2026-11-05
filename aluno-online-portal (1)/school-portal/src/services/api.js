@@ -8,7 +8,7 @@ const configuredApiUrl = (
 
 const API_URL = configuredApiUrl.replace(/(?:\/api)+$/i, '');
 const AUTH_API_URL = (
-  import.meta.env?.VITE_AUTH_API_URL || 'http://localhost:8081'
+  import.meta.env?.VITE_AUTH_API_URL || API_URL
 ).trim().replace(/\/+$/, '');
 
 const api = axios.create({
