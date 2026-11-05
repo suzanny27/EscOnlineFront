@@ -1,45 +1,30 @@
 import React, { useState } from 'react';
-import { GraduationCap, Presentation, Heart, Building2, ChevronRight, ChevronLeft } from 'lucide-react';
+import { GraduationCap } from 'lucide-react';
+import { login } from '../services/authService';
 
-const roles = [
-  {
-    key: 'aluno',
-    label: 'Aluno',
-    icon: GraduationCap,
-    classes: 'border-slate-200 text-brand-900 hover:bg-brand-50 hover:border-brand-700',
-    ring: 'focus:ring-brand-700/30 focus:border-brand-700',
-    button: 'bg-brand-900 hover:bg-brand-700',
-  },
-  {
-    key: 'professor',
-    label: 'Professor',
-    icon: Presentation,
-    classes: 'border-slate-200 text-brand-900 hover:bg-brand-50 hover:border-brand-700',
-    ring: 'focus:ring-brand-700/30 focus:border-brand-700',
-    button: 'bg-brand-900 hover:bg-brand-700',
-  },
-  {
-    key: 'responsavel',
-    label: 'Responsável',
-    icon: Heart,
-    classes: 'border-slate-200 text-brand-900 hover:bg-brand-50 hover:border-brand-700',
-    ring: 'focus:ring-brand-700/30 focus:border-brand-700',
-    button: 'bg-brand-900 hover:bg-brand-700',
-  },
-  {
-    key: 'gestao',
-    label: 'Gestão escolar',
-    icon: Building2,
-    classes: 'border-slate-200 text-brand-900 hover:bg-brand-50 hover:border-brand-700',
-    ring: 'focus:ring-brand-700/30 focus:border-brand-700',
-    button: 'bg-brand-900 hover:bg-brand-700',
-  },
-];
+export default function Login({ onLogin }) {
+  const [email, setEmail] = useState('');
+  const [senha, setSenha] = useState('');
+  const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-export default function Login() {
-  const [selectedRole, setSelectedRole] = useState(null);
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError('');
+    setIsSubmitting(true);
 
-  const role = roles.find((r) => r.key === selectedRole);
+    try {
+      const user = await login({ email, senha });
+      onLogin(user);
+    } catch (loginError) {
+      const message = loginError.response?.data?.message
+        || (loginError.response?.status === 401 ? 'E-mail ou senha inválidos.' : loginError.message)
+        || 'Não foi possível entrar.';
+      setError(message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   return (
     <div
@@ -58,82 +43,55 @@ export default function Login() {
         </div>
 
         <div className="bg-white rounded-xl2 border border-white/10 shadow-card-hover p-7 sm:p-8">
-          <p role="status" className="mb-5 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-            O backend ainda não oferece um endpoint de login. Nenhuma senha será validada no navegador e nenhum acesso será concedido.
-          </p>
 
-          {!selectedRole ? (
-            <>
-              <h1 className="text-xl font-bold text-slate-800 mb-1">Quem está acessando?</h1>
-              <p className="text-sm text-slate-400 mb-6">Escolha seu perfil pra continuar.</p>
-
-              <div className="space-y-2.5">
-                {roles.map(({ key, label, icon: Icon, classes }) => (
-                  <button
-                    key={key}
-                    onClick={() => setSelectedRole(key)}
-                    className={`w-full flex items-center justify-between gap-3 bg-white border-2 rounded-xl px-4 py-3.5 font-semibold text-sm transition-colors duration-150 ${classes}`}
-                  >
-                    <span className="flex items-center gap-3 whitespace-normal text-left">
-                      <Icon size={18} className="shrink-0" />
-                      {label}
-                    </span>
-                    <ChevronRight size={16} className="shrink-0 opacity-60" />
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <div className="space-y-4">
-              <button
-                type="button"
-                onClick={() => setSelectedRole(null)}
-                className="flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-slate-600 mb-1"
-              >
-                <ChevronLeft size={14} />
-                Voltar
-              </button>
-
-              <div>
-                <h1 className="text-xl font-bold text-slate-800">Entrar como {role.label.toLowerCase()}</h1>
-                <p className="text-sm text-slate-400 mt-0.5">O acesso será habilitado quando a autenticação do backend estiver disponível.</p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1" htmlFor="username">
-                  Usuário ou matrícula
-                </label>
-                <input
-                  id="username"
-                  type="text"
-                  disabled
-                  className={`w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none transition-colors focus:ring-2 ${role.ring}`}
-                  placeholder="Digite sua matrícula"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1" htmlFor="password">
-                  Senha
-                </label>
-                <input
-                  id="password"
-                  type="password"
-                  disabled
-                  className={`w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none transition-colors focus:ring-2 ${role.ring}`}
-                  placeholder="••••••••"
-                />
-              </div>
-
-              <button
-                type="button"
-                disabled
-                className={`w-full cursor-not-allowed rounded-lg py-2.5 font-semibold text-white opacity-60 ${role.button}`}
-              >
-                Login indisponível
-              </button>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <h1 className="text-xl font-bold text-slate-800 mb-1">Entrar no portal</h1>
+              <p className="text-sm text-slate-400">Use seu e-mail e senha cadastrados.</p>
             </div>
-          )}
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1" htmlFor="email">
+                E-mail
+              </label>
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none transition-colors focus:ring-2 focus:ring-brand-700/30 focus:border-brand-700"
+                placeholder="seu@email.com"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1" htmlFor="password">
+                Senha
+              </label>
+              <input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={senha}
+                onChange={(event) => setSenha(event.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none transition-colors focus:ring-2 focus:ring-brand-700/30 focus:border-brand-700"
+                placeholder="Digite sua senha"
+              />
+            </div>
+
+            {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full rounded-lg bg-brand-900 py-2.5 font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-wait disabled:opacity-60"
+            >
+              {isSubmitting ? 'Entrando...' : 'Entrar'}
+            </button>
+          </form>
         </div>
       </div>
     </div>

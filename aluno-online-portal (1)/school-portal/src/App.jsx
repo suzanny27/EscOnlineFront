@@ -33,6 +33,7 @@ import ResponsavelBoletim from './pages/responsavel/Boletim';
 import ResponsavelFrequencia from './pages/responsavel/Frequencia';
 import ResponsavelComunicados from './pages/responsavel/Comunicados';
 import { CadastrosProvider } from './context/CadastrosContext';
+import { logout } from './services/authService';
 import { Users, Star, Clock, Handshake, MessageSquareWarning, Home as HomeIcon, GraduationCap, NotebookPen, ClipboardCheck, Megaphone } from 'lucide-react';
 
 const pages = {
@@ -125,6 +126,7 @@ export default function App() {
   }
 
   function confirmLogout() {
+    logout();
     setIsAuthenticated(false);
     setRole(null);
     setLoginIdentifier('');
@@ -132,8 +134,15 @@ export default function App() {
     setActivePage('inicio');
   }
 
+  function handleLogin(user) {
+    setRole(user.role);
+    setLoginIdentifier(String(user.id ?? user.email ?? ''));
+    setIsAuthenticated(true);
+    setActivePage('inicio');
+  }
+
   if (!isAuthenticated) {
-    return <Login />;
+    return <Login onLogin={handleLogin} />;
   }
 
   const PageComponent = currentPages[activePage]?.component ?? Object.values(currentPages)[0].component;
