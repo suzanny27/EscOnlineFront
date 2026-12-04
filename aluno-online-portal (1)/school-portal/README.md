@@ -21,30 +21,23 @@ npm run preview
 
 ## API e autenticação
 
-Configure `VITE_API_URL` com a origem do backend, por exemplo:
+Por padrão, Axios usa a própria origem do front-end e envia as chamadas em
+`/api/...`. Em desenvolvimento, o Vite encaminha essas chamadas para
+o backend Render/Neon; na Vercel, `vercel.json` encaminha `/api/...` para o
+mesmo backend. O banco H2 local não é utilizado. Se necessário,
+`VITE_API_URL` pode sobrescrever a origem. Não inclua credenciais ou segredos
+em variáveis `VITE_*`, pois são incorporados ao bundle.
 
-```env
-VITE_API_URL=https://aluno-online-1.onrender.com
-```
+O login envia `email` e `senha` para `POST /auth/login`. A resposta deve
+conter `token`, `id` e `perfil`. O token é mantido em `sessionStorage` durante
+a sessão do navegador e enviado como `Authorization: Bearer ...` nas chamadas
+à API de dados.
 
-O cliente acrescenta `/api` uma única vez. Não inclua credenciais ou segredos
-em variáveis `VITE_*`; seus valores são incorporados ao bundle do navegador.
+O backend Spring usa `/auth/login` para autenticação e `/api/...` para os
+demais recursos.
 
-O login envia `email` e `senha` para `POST /auth/login`. Por padrão, usa a
-mesma origem configurada em `VITE_API_URL` (Render no exemplo acima). Para
-desenvolvimento local, configure `VITE_AUTH_API_URL=http://localhost:8081`;
-também é possível definir essa variável para outra origem. A resposta deve
-conter `token`, `id` e `perfil`. O token é
-mantido em `sessionStorage` durante a sessão do navegador e enviado como
-`Authorization: Bearer ...` nas chamadas à API de dados.
-
-Configure as origens locais assim quando o backend de dados também estiver em
-`localhost:8081`:
-
-```env
-VITE_API_URL=http://localhost:8081
-VITE_AUTH_API_URL=http://localhost:8081
-```
+Na implantação Vercel, chamadas do navegador permanecem na origem do front;
+Vercel encaminha `/api/...` e `/auth/...` ao backend conforme `vercel.json`.
 
 ## Estrutura
 

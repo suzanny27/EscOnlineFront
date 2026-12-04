@@ -1,31 +1,40 @@
 import axios from 'axios';
 
-const DEFAULT_API_URL = 'https://aluno-online-1.onrender.com';
-
 const configuredApiUrl = (
-  import.meta.env?.VITE_API_URL || DEFAULT_API_URL
-).trim().replace(/\/+$/, '');
-
-const API_URL = configuredApiUrl.replace(/(?:\/api)+$/i, '');
-const AUTH_API_URL = (
-  import.meta.env?.VITE_AUTH_API_URL || API_URL
+  import.meta.env?.VITE_API_URL || ''
 ).trim().replace(/\/+$/, '');
 
 const api = axios.create({
-  baseURL: `${API_URL}/api`,
-  timeout: 15000,
+  baseURL: configuredApiUrl,
+  timeout: 150000,
 });
 
 export const loginApi = axios.create({
-  baseURL: AUTH_API_URL,
-  timeout: 15000,
+  baseURL: configuredApiUrl,
+  timeout: 150000,
 });
 
+function prefixApiPath(config) {
+  const requestUrl = config.url;
+  if (
+    requestUrl
+    && !/^https?:\/\//i.test(requestUrl)
+    && !/^\/api(?:\/|$)/i.test(requestUrl)
+  ) {
+    config.url = `/api/${requestUrl.replace(/^\/+/, '')}`;
+  }
+
+  return config;
+}
+
 api.interceptors.request.use((config) => {
+  prefixApiPath(config);
   const token = globalThis.sessionStorage?.getItem('authToken');
+
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+
   return config;
 });
 
@@ -46,7 +55,8 @@ api.interceptors.response.use(
     if (error.code === 'ECONNABORTED') {
       error.message = 'A API demorou para responder. Tente novamente.';
     } else if (!error.response) {
-      error.message = 'Não foi possível conectar à API. Verifique a disponibilidade do backend e a configuração de CORS.';
+      error.message =
+        'Não foi possível conectar à API. Verifique a disponibilidade do backend e a configuração de CORS.';
     } else if (!error.response.data?.message && messages[status]) {
       error.message = messages[status];
     }

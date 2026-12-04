@@ -135,6 +135,7 @@ export function CadastrosProvider({ children }) {
       dataNascimento: dados.dataNascimento,
       turma: { idTurma: Number(dados.turmaId) },
     });
+
     try {
       const nomeResponsavel = dados.responsavelPrincipal.trim();
       const existente = responsaveis.find((item) => item.nomeCompleto.toLowerCase() === nomeResponsavel.toLowerCase());

@@ -6,6 +6,16 @@ export default defineConfig({
   server: {
     port: 5173,
     open: true,
+    proxy: {
+      '/api': {
+        target: 'https://aluno-online-1.onrender.com',
+        changeOrigin: true,
+      },
+      '/auth': {
+        target: 'https://aluno-online-1.onrender.com',
+        changeOrigin: true,
+      },
+    },
     fs: {
       allow: ['..', '../..'],
     },

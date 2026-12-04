@@ -1,1 +1,12 @@
-{}
+{
+  "rewrites": [
+    {
+      "source": "/auth/:path*",
+      "destination": "https://aluno-online-1.onrender.com/auth/:path*"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://aluno-online-1.onrender.com/api/:path*"
+    }
+  ]
+}
