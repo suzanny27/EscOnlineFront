@@ -32,10 +32,12 @@ test('login sends credentials, stores the token, and authenticates API requests'
     const user = await login({ email: 'admin@escola.com', senha: 'senha-segura' });
 
     assert.equal(request.url, '/auth/login');
+    assert.equal(request.baseURL, 'https://aluno-online-1.onrender.com');
     assert.equal(loginApi.interceptors.request.handlers.length, 0);
     assert.deepEqual(JSON.parse(request.data), { email: 'admin@escola.com', senha: 'senha-segura' });
     assert.equal(user.role, 'gestao');
     assert.equal(storedValues.get('authToken'), 'test-token');
+    assert.deepEqual([...storedValues.keys()], ['authToken']);
 
     const authorize = api.interceptors.request.handlers[0].fulfilled;
     const config = await authorize({ headers: {} });

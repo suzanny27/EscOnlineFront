@@ -17,8 +17,13 @@ export default function Login({ onLogin }) {
       const user = await login({ email, senha });
       onLogin(user);
     } catch (loginError) {
+      const status = loginError.response?.status;
       const message = loginError.response?.data?.message
-        || (loginError.response?.status === 401 ? 'E-mail ou senha inválidos.' : loginError.message)
+        || (status === 401
+          ? 'E-mail ou senha inválidos.'
+          : status === 403
+            ? 'Seu perfil não tem permissão para acessar o sistema.'
+            : loginError.message)
         || 'Não foi possível entrar.';
       setError(message);
     } finally {

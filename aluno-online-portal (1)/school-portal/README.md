@@ -21,23 +21,26 @@ npm run preview
 
 ## API e autenticação
 
-Por padrão, Axios usa a própria origem do front-end e envia as chamadas em
-`/api/...`. Em desenvolvimento, o Vite encaminha essas chamadas para
-o backend Render/Neon; na Vercel, `vercel.json` encaminha `/api/...` para o
-mesmo backend. O banco H2 local não é utilizado. Se necessário,
-`VITE_API_URL` pode sobrescrever a origem. Não inclua credenciais ou segredos
-em variáveis `VITE_*`, pois são incorporados ao bundle.
+O cliente Axios usa `VITE_API_URL` como origem da API. Por padrão, usa
+`https://aluno-online-1.onrender.com`. Se configurar a variável, informe apenas
+a origem, sem `/api` ou barra final, por exemplo:
 
-O login envia `email` e `senha` para `POST /auth/login`. A resposta deve
-conter `token`, `id` e `perfil`. O token é mantido em `sessionStorage` durante
-a sessão do navegador e enviado como `Authorization: Bearer ...` nas chamadas
-à API de dados.
+```env
+VITE_API_URL=https://aluno-online-1.onrender.com
+```
 
-O backend Spring usa `/auth/login` para autenticação e `/api/...` para os
-demais recursos.
+No Vercel, configure `VITE_API_URL` em **Settings > Environment Variables**
+para os ambientes **Production**, **Preview** e **Development** e faça um novo
+deploy para aplicar o valor. Não inclua credenciais ou segredos em variáveis
+`VITE_*`, pois são incorporados ao bundle.
 
-Na implantação Vercel, chamadas do navegador permanecem na origem do front;
-Vercel encaminha `/api/...` e `/auth/...` ao backend conforme `vercel.json`.
+O login envia `email` e `senha` para `POST /auth/login`; essa rota não recebe o
+prefixo `/api`. A resposta contém `token`, `tipo`, `id`, `nome`, `email` e
+`perfil`. O token é mantido em `sessionStorage` durante a sessão do navegador
+e enviado como `Authorization: Bearer ...` nas chamadas protegidas.
+
+As demais rotas mantêm o prefixo `/api/...`, por exemplo `GET /api/alunos`.
+O backend valida o JWT e continua protegendo as chamadas sem token.
 
 ## Estrutura
 

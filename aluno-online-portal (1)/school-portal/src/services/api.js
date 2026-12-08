@@ -1,8 +1,8 @@
 import axios from 'axios';
 
 const configuredApiUrl = (
-  import.meta.env?.VITE_API_URL || ''
-).trim().replace(/\/+$/, '');
+  import.meta.env?.VITE_API_URL || 'https://aluno-online-1.onrender.com'
+).trim().replace(/(?:\/api)+\/?$/i, '').replace(/\/+$/, '');
 
 const api = axios.create({
   baseURL: configuredApiUrl,
@@ -44,9 +44,9 @@ api.interceptors.response.use(
     const status = error.response?.status;
 
     const messages = {
-      401: 'Credenciais inválidas ou sessão expirada.',
+      401: 'Sua sessão expirou ou não está autenticada. Faça login novamente.',
       400: 'Verifique os dados informados.',
-      403: 'Você não tem permissão para realizar esta ação.',
+      403: 'Seu perfil não tem permissão para realizar esta ação.',
       404: 'O registro solicitado não foi encontrado.',
       409: 'CPF ou e-mail já cadastrado.',
       500: 'Erro interno do servidor.',
