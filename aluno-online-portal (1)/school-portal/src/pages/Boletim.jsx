@@ -2,12 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { buscarBoletim } from '../services/boletim.js';
 import { listarNotasDoAluno } from '../services/notas.js';
 
-export default function Boletim() {
+export default function Boletim({ matricula }) {
   const [boletim, setBoletim] = useState(null);
   const [notas, setNotas] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
-  const matriculaConsulta = String(import.meta.env?.VITE_TEST_MATRICULA || '').trim();
+  const matriculaConsulta = String(matricula ?? '').trim();
 
   useEffect(() => {
     let ativo = true;
@@ -20,7 +20,7 @@ export default function Boletim() {
 
       try {
         if (!/^\d+$/.test(matriculaConsulta)) {
-          setErro('Configure VITE_TEST_MATRICULA com uma matrícula válida para consultar o boletim.');
+          setErro('Não foi possível identificar uma matrícula válida para consultar o boletim.');
           return;
         }
 

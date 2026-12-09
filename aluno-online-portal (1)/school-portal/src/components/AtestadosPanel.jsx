@@ -10,8 +10,8 @@ import { listarAlunos } from '../services/alunos.js';
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
 
-export default function AtestadosPanel({ perfil = 'aluno', professorIdInicial = '' }) {
-  const matriculaConsulta = String(import.meta.env?.VITE_TEST_MATRICULA || '').trim();
+export default function AtestadosPanel({ perfil = 'aluno', matriculaInicial = '', professorIdInicial = '' }) {
+  const matriculaConsulta = String(matriculaInicial || '').trim();
   const [alunos, setAlunos] = useState([]);
   const [matriculaSelecionada, setMatriculaSelecionada] = useState(
     perfil === 'aluno' ? matriculaConsulta : '',
@@ -52,7 +52,7 @@ export default function AtestadosPanel({ perfil = 'aluno', professorIdInicial = 
     if (!/^\d+$/.test(String(identificador || ''))) {
       setAtestados([]);
       setErro(perfil === 'aluno'
-        ? 'Configure VITE_TEST_MATRICULA com uma matrícula válida para consultar os atestados.'
+        ? 'Não foi possível identificar uma matrícula válida para consultar os atestados.'
         : 'Informe o ID numérico do professor para carregar os atestados.');
       setCarregando(false);
       return undefined;

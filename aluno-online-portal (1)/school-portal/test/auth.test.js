@@ -1,28 +1,53 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import api from '../src/services/api.js';
-import { login, logout } from '../src/services/authService.js';
+import { getMatricula, getRoleForProfile, login, logout } from '../src/services/authService.js';
 
-test('login sends credentials, stores the token, and authenticates API requests', async () => {
-  const previousFetch = globalThis.fetch;
-  const previousUrl = process.env.VITE_API_URL;
-  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
-  const storedValues = new Map();
-  const requests = [];
-  Object.defineProperty(globalThis, 'sessionStorage', {
+function installStorage(values = new Map()) {
+  const originalLocalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const originalSessionStorage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+
+  Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
-      getItem: (key) => storedValues.get(key) ?? null,
-      setItem: (key, value) => storedValues.set(key, value),
-      removeItem: (key) => storedValues.delete(key),
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, value),
+      removeItem: (key) => values.delete(key),
     },
   });
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: { removeItem: () => {} },
+  });
+
+  return () => {
+    if (originalLocalStorage) Object.defineProperty(globalThis, 'localStorage', originalLocalStorage);
+    else delete globalThis.localStorage;
+    if (originalSessionStorage) Object.defineProperty(globalThis, 'sessionStorage', originalSessionStorage);
+    else delete globalThis.sessionStorage;
+  };
+}
+
+test('login sends credentials, checks selected role, stores the full session, and authenticates API requests', async () => {
+  const previousFetch = globalThis.fetch;
+  const previousUrl = process.env.VITE_API_URL;
+  const storedValues = new Map();
+  const restoreStorage = installStorage(storedValues);
+  const requests = [];
 
   process.env.VITE_API_URL = 'https://api.example.test';
   globalThis.fetch = async (url, options) => {
     requests.push({ url, options });
     const data = requests.length === 1
-      ? { token: 'test-token', tipo: 'Bearer', id: 1, nome: 'Admin', email: 'admin@escola.com', perfil: 'ADMIN' }
+      ? {
+        token: 'test-token',
+        tipo: 'Bearer',
+        id: 1,
+        nome: 'Admin',
+        email: 'admin@escola.com',
+        perfil: 'ADMIN',
+        perfilId: 8,
+      }
       : [];
     return new Response(JSON.stringify(data), {
       status: 200,
@@ -31,7 +56,7 @@ test('login sends credentials, stores the token, and authenticates API requests'
   };
 
   try {
-    const user = await login({ email: 'admin@escola.com', senha: 'senha-segura' });
+    const user = await login({ email: 'admin@escola.com', senha: 'senha-segura', expectedRole: 'gestao' });
 
     assert.equal(requests[0].url, 'https://api.example.test/auth/login');
     assert.deepEqual(JSON.parse(requests[0].options.body), {
@@ -40,23 +65,109 @@ test('login sends credentials, stores the token, and authenticates API requests'
     });
     assert.equal(requests[0].options.headers.has('Authorization'), false);
     assert.equal(user.role, 'gestao');
-    assert.equal(storedValues.get('authToken'), 'test-token');
-    assert.deepEqual([...storedValues.keys()], ['authToken']);
+    assert.deepEqual(JSON.parse(storedValues.get('authSession')), user);
 
     await api.get('/alunos');
     assert.equal(requests[1].url, 'https://api.example.test/api/alunos');
     assert.equal(requests[1].options.headers.get('Authorization'), 'Bearer test-token');
 
     logout();
-    assert.equal(storedValues.has('authToken'), false);
+    assert.equal(storedValues.has('authSession'), false);
   } finally {
     globalThis.fetch = previousFetch;
     if (previousUrl === undefined) delete process.env.VITE_API_URL;
     else process.env.VITE_API_URL = previousUrl;
-    if (previousStorage) {
-      Object.defineProperty(globalThis, 'sessionStorage', previousStorage);
-    } else {
-      delete globalThis.sessionStorage;
-    }
+    restoreStorage();
+  }
+});
+
+test('login does not save a session when selected role differs from backend profile', async () => {
+  const previousFetch = globalThis.fetch;
+  const previousUrl = process.env.VITE_API_URL;
+  const storedValues = new Map();
+  const restoreStorage = installStorage(storedValues);
+
+  process.env.VITE_API_URL = 'https://api.example.test';
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    token: 'test-token',
+    id: 8,
+    nome: 'Estudante',
+    perfil: 'ALUNO',
+  }), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  try {
+    await assert.rejects(
+      login({ email: 'student@example.test', senha: 'senha', expectedRole: 'professor' }),
+      /Esta conta pertence ao perfil Aluno/,
+    );
+    assert.equal(storedValues.has('authSession'), false);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousUrl === undefined) delete process.env.VITE_API_URL;
+    else process.env.VITE_API_URL = previousUrl;
+    restoreStorage();
+  }
+});
+
+test('profile mapping routes all supported roles and rejects unknown roles', () => {
+  assert.equal(getRoleForProfile('ALUNO'), 'aluno');
+  assert.equal(getRoleForProfile('PROFESSOR'), 'professor');
+  assert.equal(getRoleForProfile('RESPONSAVEL'), 'responsavel');
+  for (const profile of ['DIRETOR', 'SECRETARIO', 'COORDENADOR', 'ADMIN', 'GESTAO']) {
+    assert.equal(getRoleForProfile(profile), 'gestao');
+  }
+  assert.equal(getRoleForProfile('OUTRO'), null);
+});
+
+test('login rejects an unknown profile without creating a session', async () => {
+  const previousFetch = globalThis.fetch;
+  const previousUrl = process.env.VITE_API_URL;
+  const storedValues = new Map();
+  const restoreStorage = installStorage(storedValues);
+
+  process.env.VITE_API_URL = 'https://api.example.test';
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    token: 'test-token',
+    perfil: 'OUTRO',
+  }), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  try {
+    await assert.rejects(
+      login({ email: 'user@example.test', senha: 'senha' }),
+      /O perfil retornado pelo servidor não é reconhecido/,
+    );
+    assert.equal(storedValues.has('authSession'), false);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousUrl === undefined) delete process.env.VITE_API_URL;
+    else process.env.VITE_API_URL = previousUrl;
+    restoreStorage();
+  }
+});
+
+test('matrícula uses the student profile id before the test environment fallback', () => {
+  const previousMatricula = process.env.VITE_TEST_MATRICULA;
+  const storedValues = new Map();
+  const restoreStorage = installStorage(storedValues);
+  process.env.VITE_TEST_MATRICULA = '9001';
+
+  try {
+    assert.equal(getMatricula(), '9001');
+    storedValues.set('authSession', JSON.stringify({
+      token: 'test-token',
+      perfil: 'ALUNO',
+      perfilId: 12345,
+    }));
+    assert.equal(getMatricula(), '12345');
+  } finally {
+    if (previousMatricula === undefined) delete process.env.VITE_TEST_MATRICULA;
+    else process.env.VITE_TEST_MATRICULA = previousMatricula;
+    restoreStorage();
   }
 });

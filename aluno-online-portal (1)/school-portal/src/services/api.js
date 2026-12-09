@@ -1,3 +1,5 @@
+import { clearAuthSession, readAuthSession } from './authSession.js';
+
 const API_PREFIX = '/api';
 
 function getBaseUrl() {
@@ -53,12 +55,12 @@ async function parseResponse(response) {
 }
 
 function errorMessage(status, data) {
+  if (status === 403) return 'Sem permissão para acessar este recurso';
   if (data && typeof data === 'object' && data.message) return data.message;
 
   const messages = {
     400: 'Verifique os dados informados.',
     401: 'Sua sessão expirou ou não está autenticada. Faça login novamente.',
-    403: 'Seu perfil não tem permissão para realizar esta ação.',
     404: 'O registro solicitado não foi encontrado.',
     409: 'CPF ou e-mail já cadastrado.',
     500: 'Erro interno do servidor.',
@@ -73,7 +75,11 @@ function errorMessage(status, data) {
   return messages[status] || `A API respondeu com o status ${status}.`;
 }
 
-async function execute(path, options = {}, { prefixApi = true, includeAuthorization = true } = {}) {
+async function execute(
+  path,
+  options = {},
+  { prefixApi = true, includeAuthorization = true, timeoutMs: clientTimeoutMs = 0 } = {},
+) {
   const requestPath = buildPath(path, prefixApi);
   const baseUrl = getBaseUrl();
   const url = appendParams(
@@ -84,7 +90,7 @@ async function execute(path, options = {}, { prefixApi = true, includeAuthorizat
   headers.set('Accept', 'application/json, text/plain;q=0.9, */*;q=0.8');
 
   if (includeAuthorization) {
-    const token = globalThis.sessionStorage?.getItem('authToken');
+    const token = readAuthSession()?.token;
     if (token) headers.set('Authorization', `Bearer ${token}`);
   }
 
@@ -97,22 +103,33 @@ async function execute(path, options = {}, { prefixApi = true, includeAuthorizat
     body = JSON.stringify(body);
   }
 
+  const timeoutMs = Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+    ? options.timeoutMs
+    : clientTimeoutMs;
+  const controller = new AbortController();
+  const timeoutId = timeoutMs > 0
+    ? setTimeout(() => controller.abort(), timeoutMs)
+    : null;
   let response;
+  let data;
   try {
     response = await fetch(url, {
       method: options.method || 'GET',
       headers,
       body: body ?? undefined,
+      signal: timeoutMs > 0 ? controller.signal : undefined,
     });
+    data = await parseResponse(response);
   } catch (cause) {
-    const error = new Error(
-      'Não foi possível conectar à API. Verifique a disponibilidade do backend e a configuração de CORS.',
-    );
+    const error = new Error(controller.signal.aborted
+      ? 'O servidor demorou para responder. Verifique a conexão e tente novamente.'
+      : 'Não foi possível conectar à API. Verifique a disponibilidade do backend e a configuração de CORS.');
     error.cause = cause;
     throw error;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
 
-  const data = await parseResponse(response);
   const result = {
     data,
     status: response.status,
@@ -120,8 +137,36 @@ async function execute(path, options = {}, { prefixApi = true, includeAuthorizat
   };
 
   if (!response.ok) {
+    const errorResult = response.status === 403
+      ? {
+        ...result,
+        data: {
+          ...(data && typeof data === 'object' && !Array.isArray(data) ? data : {}),
+          message: errorMessage(response.status, data),
+        },
+      }
+      : result;
+
+    if (response.status === 401 && includeAuthorization) {
+      let cleanupError;
+      try {
+        clearAuthSession();
+      } catch (cause) {
+        cleanupError = cause;
+      }
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('auth:expired'));
+      }
+
+      const error = new Error(errorMessage(response.status, data));
+      error.response = errorResult;
+      if (cleanupError) error.message = `${error.message} ${cleanupError.message}`;
+      throw error;
+    }
+
     const error = new Error(errorMessage(response.status, data));
-    error.response = result;
+    error.response = errorResult;
     throw error;
   }
 
@@ -147,7 +192,7 @@ function createClient(options) {
 
 const api = createClient({ prefixApi: true, includeAuthorization: true });
 
-export const loginApi = createClient({ prefixApi: false, includeAuthorization: false });
+export const loginApi = createClient({ prefixApi: false, includeAuthorization: false, timeoutMs: 15000 });
 
 export async function listAllPages(path, { size = 100 } = {}) {
   const firstPage = await api.get(path, { params: { page: 0, size } });

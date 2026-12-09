@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import Modal from './components/Modal';
@@ -33,7 +33,7 @@ import ResponsavelBoletim from './pages/responsavel/Boletim';
 import ResponsavelFrequencia from './pages/responsavel/Frequencia';
 import ResponsavelComunicados from './pages/responsavel/Comunicados';
 import { CadastrosProvider } from './context/CadastrosContext';
-import { logout } from './services/authService';
+import { getMatricula, getSession, logout } from './services/authService';
 import { Users, Star, Clock, Handshake, MessageSquareWarning, Home as HomeIcon, GraduationCap, NotebookPen, ClipboardCheck, Megaphone } from 'lucide-react';
 
 const pages = {
@@ -98,27 +98,74 @@ const responsavelPages = {
   comunicados: { title: 'Comunicados', component: ResponsavelComunicados },
 };
 
+const startPageByRole = {
+  aluno: 'inicio',
+  professor: 'diario',
+  gestao: 'home',
+  responsavel: 'inicio',
+};
+
+const roleLabels = {
+  aluno: 'Aluno',
+  professor: 'Professor',
+  gestao: 'Gestão',
+  responsavel: 'Responsável',
+};
+
+function readInitialAuthState() {
+  try {
+    return { user: getSession(), error: '' };
+  } catch (error) {
+    return {
+      user: null,
+      error: error.message || 'Não foi possível restaurar a sessão. Faça login novamente.',
+    };
+  }
+}
+
+function getInitials(name) {
+  return String(name)
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase() || 'U';
+}
+
 export default function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [role, setRole] = useState(null);
-  const [loginIdentifier, setLoginIdentifier] = useState('');
-  const [activePage, setActivePage] = useState('inicio');
+  const [authState, setAuthState] = useState(readInitialAuthState);
+  const [activePage, setActivePage] = useState(() => startPageByRole[authState.user?.role] ?? 'inicio');
   const [isSidebarOpen, setSidebarOpen] = useState(false);
   const [isLogoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
 
+  const user = authState.user;
+  const role = user?.role ?? null;
   const isProfessor = role === 'professor';
   const isGestao = role === 'gestao';
   const isResponsavel = role === 'responsavel';
 
   const currentPages = isProfessor ? professorPages : isGestao ? gestaoPages : isResponsavel ? responsavelPages : pages;
   const currentMenuItems = isProfessor ? professorMenuItems : isGestao ? gestaoMenuItems : isResponsavel ? responsavelMenuItems : undefined;
-  const currentProfile = isProfessor
-    ? { name: 'Professor', subtitle: loginIdentifier ? `ID ${loginIdentifier}` : '', initials: 'P' }
-    : isGestao
-    ? { name: 'Equipe Gestora', subtitle: 'Escola Estadual', initials: 'EG' }
-    : isResponsavel
-    ? { name: 'Responsável', subtitle: loginIdentifier ? `ID ${loginIdentifier}` : '', initials: 'R' }
-    : { name: 'Aluno', subtitle: loginIdentifier ? `Matrícula ${loginIdentifier}` : '', initials: 'A' };
+  const userName = String(user?.nome ?? '').trim() || roleLabels[role] || 'Usuário';
+  const currentProfile = {
+    name: userName,
+    subtitle: roleLabels[role] || '',
+    initials: getInitials(userName),
+  };
+
+  useEffect(() => {
+    function handleSessionExpired() {
+      setAuthState({ user: null, error: 'Sua sessão expirou. Faça login novamente.' });
+      setActivePage('inicio');
+      setIsLogoutModalOpen(false);
+    }
+
+    window.addEventListener('auth:expired', handleSessionExpired);
+    return () => window.removeEventListener('auth:expired', handleSessionExpired);
+  }, []);
 
   function handleNavigate(page) {
     setActivePage(currentPages[page] ? page : Object.keys(currentPages)[0]);
@@ -126,29 +173,31 @@ export default function App() {
   }
 
   function confirmLogout() {
-    logout();
-    setIsAuthenticated(false);
-    setRole(null);
-    setLoginIdentifier('');
-    setLogoutModalOpen(false);
-    setActivePage('inicio');
+    try {
+      logout();
+      setAuthState({ user: null, error: '' });
+      setLogoutError('');
+      setIsLogoutModalOpen(false);
+      setActivePage('inicio');
+    } catch (error) {
+      setLogoutError(error.message || 'Não foi possível encerrar a sessão.');
+    }
   }
 
-  function handleLogin(user) {
-    setRole(user.role);
-    setLoginIdentifier(String(user.id ?? user.email ?? ''));
-    setIsAuthenticated(true);
-    setActivePage('inicio');
+  function handleLogin(loggedInUser) {
+    setAuthState({ user: loggedInUser, error: '' });
+    setActivePage(startPageByRole[loggedInUser.role]);
   }
 
-  if (!isAuthenticated) {
-    return <Login onLogin={handleLogin} />;
+  if (!user) {
+    return <Login onLogin={handleLogin} initialError={authState.error} />;
   }
 
   const PageComponent = currentPages[activePage]?.component ?? Object.values(currentPages)[0].component;
   const pageTitle = currentPages[activePage]?.title ?? Object.values(currentPages)[0].title;
 
   const accentByRole = {
+    aluno: { 900: '1 1 32', 700: '252 76 2', 500: '239 44 193', 400: '189 187 255', 50: '200 246 249' },
     professor: { 900: '1 1 32', 700: '252 76 2', 500: '239 44 193', 400: '189 187 255', 50: '200 246 249' },
     gestao: { 900: '1 1 32', 700: '252 76 2', 500: '239 44 193', 400: '189 187 255', 50: '200 246 249' },
     responsavel: { 900: '1 1 32', 700: '252 76 2', 500: '239 44 193', 400: '189 187 255', 50: '200 246 249' },
@@ -161,6 +210,16 @@ export default function App() {
     '--accent-400': accent[400],
     '--accent-50': accent[50],
   } : undefined;
+
+  let matricula = String(user.perfilId ?? '');
+  let identityError = '';
+  if (role === 'aluno') {
+    try {
+      matricula = getMatricula();
+    } catch (error) {
+      identityError = error.message || 'Não foi possível identificar a matrícula.';
+    }
+  }
 
   const content = (
     <div className="min-h-screen flex bg-slate-50" style={accentStyle}>
@@ -180,11 +239,9 @@ export default function App() {
         />
 
         <main className="flex-1 p-4 md:p-8">
-          {isGestao
-            ? <PageComponent onNavigate={handleNavigate} />
-            : activePage === 'boletim' && !isProfessor && !isResponsavel
-              ? <PageComponent matricula={loginIdentifier} />
-              : <PageComponent matricula={loginIdentifier} />}
+          {identityError
+            ? <p role="alert" className="rounded-lg bg-rose-50 p-4 text-sm text-rose-700">{identityError}</p>
+            : <PageComponent matricula={matricula} onNavigate={handleNavigate} />}
         </main>
       </div>
 
@@ -192,6 +249,7 @@ export default function App() {
         <div className="p-6 text-center">
           <h3 className="text-lg font-bold text-brand-900 mb-2">Saindo</h3>
           <p className="text-sm text-slate-500 mb-6">Você realmente deseja sair?</p>
+          {logoutError && <p role="alert" className="mb-4 text-sm text-rose-700">{logoutError}</p>}
           <div className="flex gap-3">
             <Button variant="ghost" className="flex-1" onClick={() => setLogoutModalOpen(false)}>
               Cancelar
