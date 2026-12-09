@@ -193,6 +193,7 @@ function createClient(options) {
 const api = createClient({ prefixApi: true, includeAuthorization: true });
 
 export const loginApi = createClient({ prefixApi: false, includeAuthorization: false, timeoutMs: 15000 });
+export const authManagementApi = createClient({ prefixApi: false, includeAuthorization: true });
 
 export async function listAllPages(path, { size = 100 } = {}) {
   const firstPage = await api.get(path, { params: { page: 0, size } });

@@ -22,7 +22,7 @@ function calcularIdade(dataNascimento) {
 }
 
 const ALUNO_INICIAL = {
-  nomeCompleto: '', nomeSocial: '', dataNascimento: '', email: '', telefone: '',
+  nomeCompleto: '', nomeSocial: '', dataNascimento: '', email: '', senha: '', telefone: '',
   cpf: '', rg: '', etnia: '', sexoGenero: '',
   endereco: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '', cep: '',
   responsavelPrincipal: '', parentesco: 'Responsável legal', telefoneResponsavel: '', emailResponsavel: '',
@@ -49,6 +49,10 @@ const FUNCIONARIO_INICIAL = {
   endereco: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '', cep: '', observacoes: '',
 };
 
+function utf8ByteLength(value) {
+  return new TextEncoder().encode(value).length;
+}
+
 export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfessor, onSaveResponsavel, onSaveFuncionario, turmasApi = [], alunosApi = [] }) {
   const [tipo, setTipo] = useState(null);
   const [alunoForm, setAlunoForm] = useState(ALUNO_INICIAL);
@@ -57,6 +61,8 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
   const [funcionarioForm, setFuncionarioForm] = useState(FUNCIONARIO_INICIAL);
   const [errors, setErrors] = useState({});
   const [saveError, setSaveError] = useState('');
+  const [retryAccount, setRetryAccount] = useState(null);
+  const [retryingAccount, setRetryingAccount] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -87,6 +93,10 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
     if (!alunoForm.nomeCompleto.trim()) next.nomeCompleto = 'Informe o nome completo do aluno.';
     if (!alunoForm.dataNascimento) next.dataNascimento = 'Informe a data de nascimento.';
     if (!alunoForm.cpf.trim()) next.cpf = 'Informe o CPF do aluno.';
+    if (!alunoForm.email.trim()) next.email = 'Informe o e-mail que será usado no login do aluno.';
+    if (!alunoForm.senha) next.senha = 'Informe uma senha para o acesso do aluno.';
+    else if (alunoForm.senha.length < 12) next.senha = 'A senha deve ter pelo menos 12 caracteres.';
+    else if (utf8ByteLength(alunoForm.senha) > 72) next.senha = 'A senha deve ter no máximo 72 bytes.';
     if (!alunoForm.turmaId) next.turmaId = 'Selecione a turma.';
     if (!alunoForm.responsavelPrincipal.trim()) next.responsavelPrincipal = 'Informe o responsável principal.';
     setErrors(next);
@@ -134,6 +144,9 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
       try {
         await onSaveAluno({ ...alunoForm });
       } catch (error) {
+        if (typeof error.retryAccount === 'function') {
+          setRetryAccount(() => error.retryAccount);
+        }
         setSaveError(error.response?.data?.message || error.message || 'Não foi possível salvar o cadastro.');
         setSaving(false);
         return;
@@ -169,14 +182,33 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
         return;
       }
     }
+    if (tipo === 'aluno') setAlunoForm(ALUNO_INICIAL);
     setSaved(true);
     setSaving(false);
     setTimeout(onClose, 800);
   };
 
+  const handleRetryAccount = async () => {
+    if (!retryAccount || retryingAccount) return;
+    setRetryingAccount(true);
+    setSaveError('');
+    try {
+      await retryAccount();
+      setRetryAccount(null);
+      setAlunoForm(ALUNO_INICIAL);
+      setSaved(true);
+      setTimeout(onClose, 800);
+    } catch (error) {
+      setSaveError(error.response?.data?.message || error.message || 'Não foi possível criar a conta de acesso.');
+    } finally {
+      setRetryingAccount(false);
+    }
+  };
+
   const handleClear = () => {
     setErrors({});
     setSaveError('');
+    setRetryAccount(null);
     if (tipo === 'aluno') setAlunoForm(ALUNO_INICIAL);
     else if (tipo === 'professor') setProfessorForm(PROFESSOR_INICIAL);
     else if (tipo === 'responsavel') setResponsavelForm(RESPONSAVEL_INICIAL);
@@ -286,7 +318,13 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
                 </Field>
                 <Field label="CPF" error={errors.cpf} required><input type="text" value={alunoForm.cpf} onChange={(e) => updateAluno({ cpf: e.target.value })} placeholder="000.000.000-00" className={inputCls(errors.cpf)} /></Field>
                 <Field label="RG"><input type="text" value={alunoForm.rg} onChange={(e) => updateAluno({ rg: e.target.value })} className="input" /></Field>
-                <Field label="E-mail"><input type="email" value={alunoForm.email} onChange={(e) => updateAluno({ email: e.target.value })} className="input" /></Field>
+                <Field label="E-mail para login" error={errors.email} required>
+                  <input type="email" autoComplete="email" value={alunoForm.email} onChange={(e) => updateAluno({ email: e.target.value })} disabled={Boolean(retryAccount)} className={inputCls(errors.email)} />
+                </Field>
+                <Field label="Senha inicial" error={errors.senha} required>
+                  <input type="password" autoComplete="new-password" value={alunoForm.senha} onChange={(e) => updateAluno({ senha: e.target.value })} disabled={Boolean(retryAccount)} className={inputCls(errors.senha)} />
+                </Field>
+                <p className="text-xs text-slate-500 sm:col-span-2">A senha deve ter de 12 a 72 bytes. O e-mail e a senha serão usados para criar a conta individual do aluno.</p>
                 <Field label="Telefone"><input type="text" value={alunoForm.telefone} onChange={(e) => updateAluno({ telefone: e.target.value })} placeholder="(85) 90000-0000" className="input" /></Field>
               </div>
             </FormSection>
@@ -491,18 +529,26 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
 
         {saveError && <p role="alert" className="border-t border-rose-100 px-6 py-3 text-sm text-rose-700">{saveError}</p>}
 
-        {tipo && !saved && (
+        {tipo && !saved && !retryAccount && (
           <div className="flex items-center justify-between border-t border-slate-100 px-6 py-4">
-            <button onClick={handleClear} className="text-sm font-semibold text-slate-400 hover:text-slate-600">
-              Limpar dados
-            </button>
+            {!retryAccount && (
+              <button onClick={handleClear} className="text-sm font-semibold text-slate-400 hover:text-slate-600">
+                Limpar dados
+              </button>
+            )}
             <div className="flex gap-2">
               <button onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-surface-muted">
                 Cancelar
               </button>
-              <button disabled={saving} onClick={handleSave} className="rounded-lg bg-brand-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60">
-                {saving ? 'Salvando…' : 'Salvar cadastro'}
-              </button>
+              {retryAccount ? (
+                <button disabled={retryingAccount} onClick={handleRetryAccount} className="rounded-lg bg-brand-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:cursor-wait disabled:opacity-60">
+                  {retryingAccount ? 'Criando conta…' : 'Tentar criar somente a conta'}
+                </button>
+              ) : (
+                <button disabled={saving} onClick={handleSave} className="rounded-lg bg-brand-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60">
+                  {saving ? 'Salvando…' : 'Salvar cadastro'}
+                </button>
+              )}
             </div>
           </div>
         )}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import api, { loginApi } from '../src/services/api.js';
+import api, { authManagementApi, loginApi } from '../src/services/api.js';
 
 test('API client uses VITE_API_URL, prefixes business routes, and adds the bearer token', async () => {
   const originalFetch = globalThis.fetch;
@@ -69,6 +69,50 @@ test('login client calls the auth route without an API prefix or authorization h
     else process.env.VITE_API_URL = originalUrl;
     if (originalStorage) Object.defineProperty(globalThis, 'sessionStorage', originalStorage);
     else delete globalThis.sessionStorage;
+  }
+});
+
+test('admin account client posts to auth users route with the saved bearer token', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalUrl = process.env.VITE_API_URL;
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const storedValues = new Map([['authSession', JSON.stringify({ token: 'admin-token' })]]);
+  let request;
+
+  process.env.VITE_API_URL = 'https://api.example.test/api';
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: (key) => storedValues.get(key) ?? null },
+  });
+  globalThis.fetch = async (url, options) => {
+    request = { url, options };
+    return new Response('{}', { status: 201 });
+  };
+
+  try {
+    await authManagementApi.post('/auth/usuarios', {
+      nome: 'Aluno Exemplo',
+      email: 'aluno@example.test',
+      senha: 'senha-segura-123',
+      perfil: 'ALUNO',
+      perfilId: 321,
+    });
+
+    assert.equal(request.url, 'https://api.example.test/auth/usuarios');
+    assert.equal(request.options.headers.get('Authorization'), 'Bearer admin-token');
+    assert.deepEqual(JSON.parse(request.options.body), {
+      nome: 'Aluno Exemplo',
+      email: 'aluno@example.test',
+      senha: 'senha-segura-123',
+      perfil: 'ALUNO',
+      perfilId: 321,
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalUrl === undefined) delete process.env.VITE_API_URL;
+    else process.env.VITE_API_URL = originalUrl;
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else delete globalThis.localStorage;
   }
 });
 

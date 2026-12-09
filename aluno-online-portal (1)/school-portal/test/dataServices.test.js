@@ -6,6 +6,8 @@ import { buscarBoletim } from '../src/services/boletim.js';
 import { cadastrarDiretor, listarDiretores } from '../src/services/cadastros.js';
 import { enviarAtestado, listarAtestados } from '../src/services/atestados.js';
 import { listarNotasDoAluno } from '../src/services/notas.js';
+import { authManagementApi } from '../src/services/api.js';
+import { cadastrarUsuario } from '../src/services/usuarios.js';
 
 test('student services use the requested boletim and notas routes', async () => {
   const originalGet = api.get;
@@ -78,6 +80,30 @@ test('management services use backend director routes and supported fields', asy
   } finally {
     api.get = originalGet;
     api.post = originalPost;
+  }
+});
+
+test('user registration service sends the account fields for a school profile', async () => {
+  const originalPost = authManagementApi.post;
+  const payload = {
+    nome: 'Aluna Exemplo',
+    email: 'aluna@example.test',
+    senha: 'senha-minima-123',
+    perfil: 'ALUNO',
+    perfilId: 456,
+  };
+  let request;
+  authManagementApi.post = async (path, body) => {
+    request = { path, body };
+    return { data: { id: 2, ...body } };
+  };
+
+  try {
+    const user = await cadastrarUsuario(payload);
+    assert.deepEqual(request, { path: '/auth/usuarios', body: payload });
+    assert.equal(user.perfilId, 456);
+  } finally {
+    authManagementApi.post = originalPost;
   }
 });
 

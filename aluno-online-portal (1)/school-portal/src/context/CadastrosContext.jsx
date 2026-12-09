@@ -8,6 +8,7 @@ import {
   listarVinculosProfessor,
 } from '../services/schoolApi';
 import { cadastrarAluno, excluirAluno, listarAlunos } from '../services/alunos.js';
+import { cadastrarUsuario } from '../services/usuarios.js';
 import {
   cadastrarCoordenador,
   cadastrarDiretor,
@@ -128,10 +129,11 @@ export function CadastrosProvider({ children }) {
   useEffect(() => { refresh(); }, [refresh]);
 
   const addAluno = useCallback(async (dados) => {
+    const email = dados.email.trim().toLowerCase();
     const salvo = await cadastrarAluno({
       nome: dados.nomeCompleto.trim(),
       cpf: dados.cpf.replace(/\D/g, ''),
-      email: dados.email || null,
+      email,
       dataNascimento: dados.dataNascimento,
       turma: { idTurma: Number(dados.turmaId) },
     });
@@ -155,6 +157,35 @@ export function CadastrosProvider({ children }) {
       throw new Error(`Aluno cadastrado, mas o vínculo do responsável falhou: ${erro.response?.data?.message || erro.message}`);
     }
 
+    const perfilId = Number(salvo.matricula);
+    if (!Number.isSafeInteger(perfilId) || perfilId <= 0) {
+      await refresh();
+      throw new Error('Aluno cadastrado, mas o backend não retornou uma matrícula válida para criar a conta de acesso.');
+    }
+
+    const accountPayload = {
+      nome: dados.nomeCompleto.trim(),
+      email,
+      senha: dados.senha,
+      perfil: 'ALUNO',
+      perfilId,
+    };
+
+    try {
+      await cadastrarUsuario(accountPayload);
+    } catch (cause) {
+      await refresh();
+      const error = new Error(
+        `Aluno cadastrado com matrícula ${perfilId}, mas a conta de acesso não foi criada: ${cause.response?.data?.message || cause.message}. Tente criar somente a conta novamente.`,
+      );
+      error.retryAccount = async () => {
+        await cadastrarUsuario(accountPayload);
+        await refresh();
+      };
+      throw error;
+    }
+
+    await refresh();
     return salvo;
   }, [responsaveis, refresh]);
 
