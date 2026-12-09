@@ -1,68 +1,180 @@
-import axios from 'axios';
+const API_PREFIX = '/api';
 
-const configuredApiUrl = (
-  import.meta.env?.VITE_API_URL || 'https://aluno-online-1.onrender.com'
-).trim().replace(/(?:\/api)+\/?$/i, '').replace(/\/+$/, '');
+function getBaseUrl() {
+  const configuredUrl = import.meta.env?.VITE_API_URL
+    ?? globalThis.process?.env?.VITE_API_URL
+    ?? '';
 
-const api = axios.create({
-  baseURL: configuredApiUrl,
-  timeout: 150000,
-});
-
-export const loginApi = axios.create({
-  baseURL: configuredApiUrl,
-  timeout: 150000,
-});
-
-function prefixApiPath(config) {
-  const requestUrl = config.url;
-  if (
-    requestUrl
-    && !/^https?:\/\//i.test(requestUrl)
-    && !/^\/api(?:\/|$)/i.test(requestUrl)
-  ) {
-    config.url = `/api/${requestUrl.replace(/^\/+/, '')}`;
-  }
-
-  return config;
+  return String(configuredUrl)
+    .trim()
+    .replace(/(?:\/api)+\/?$/i, '')
+    .replace(/\/+$/, '');
 }
 
-api.interceptors.request.use((config) => {
-  prefixApiPath(config);
-  const token = globalThis.sessionStorage?.getItem('authToken');
+function buildPath(path, prefixApi) {
+  if (/^https?:\/\//i.test(path)) return path;
 
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  const normalizedPath = `/${String(path).replace(/^\/+/, '')}`;
+  if (!prefixApi || normalizedPath === API_PREFIX || normalizedPath.startsWith(`${API_PREFIX}/`)) {
+    return normalizedPath;
   }
 
-  return config;
-});
+  return `${API_PREFIX}${normalizedPath}`;
+}
 
-api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    const status = error.response?.status;
+function appendParams(url, params) {
+  if (!params) return url;
 
-    const messages = {
-      401: 'Sua sessão expirou ou não está autenticada. Faça login novamente.',
-      400: 'Verifique os dados informados.',
-      403: 'Seu perfil não tem permissão para realizar esta ação.',
-      404: 'O registro solicitado não foi encontrado.',
-      409: 'CPF ou e-mail já cadastrado.',
-      500: 'Erro interno do servidor.',
-    };
+  const query = params instanceof URLSearchParams
+    ? new URLSearchParams(params)
+    : new URLSearchParams(
+      Object.entries(params)
+        .filter(([, value]) => value !== undefined && value !== null)
+        .flatMap(([key, value]) => Array.isArray(value)
+          ? value.map((item) => [key, String(item)])
+          : [[key, String(value)]]),
+    );
 
-    if (error.code === 'ECONNABORTED') {
-      error.message = 'A API demorou para responder. Tente novamente.';
-    } else if (!error.response) {
-      error.message =
-        'Não foi possível conectar à API. Verifique a disponibilidade do backend e a configuração de CORS.';
-    } else if (!error.response.data?.message && messages[status]) {
-      error.message = messages[status];
+  const serialized = query.toString();
+  if (!serialized) return url;
+
+  return `${url}${url.includes('?') ? '&' : '?'}${serialized}`;
+}
+
+async function parseResponse(response) {
+  const text = await response.text();
+  if (!text) return null;
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+function errorMessage(status, data) {
+  if (data && typeof data === 'object' && data.message) return data.message;
+
+  const messages = {
+    400: 'Verifique os dados informados.',
+    401: 'Sua sessão expirou ou não está autenticada. Faça login novamente.',
+    403: 'Seu perfil não tem permissão para realizar esta ação.',
+    404: 'O registro solicitado não foi encontrado.',
+    409: 'CPF ou e-mail já cadastrado.',
+    500: 'Erro interno do servidor.',
+  };
+
+  const text = typeof data === 'string' ? data.trim() : '';
+  if (messages[status] && (!text || /^(bad request|unauthorized|forbidden|not found|conflict|internal server error)$/i.test(text))) {
+    return messages[status];
+  }
+  if (text) return text;
+
+  return messages[status] || `A API respondeu com o status ${status}.`;
+}
+
+async function execute(path, options = {}, { prefixApi = true, includeAuthorization = true } = {}) {
+  const requestPath = buildPath(path, prefixApi);
+  const baseUrl = getBaseUrl();
+  const url = appendParams(
+    /^https?:\/\//i.test(requestPath) ? requestPath : `${baseUrl}${requestPath}`,
+    options.params,
+  );
+  const headers = new Headers(options.headers || {});
+  headers.set('Accept', 'application/json, text/plain;q=0.9, */*;q=0.8');
+
+  if (includeAuthorization) {
+    const token = globalThis.sessionStorage?.getItem('authToken');
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  let body = options.body;
+  if (body !== undefined && body !== null && typeof body === 'object'
+    && !(typeof FormData !== 'undefined' && body instanceof FormData)
+    && !(typeof Blob !== 'undefined' && body instanceof Blob)
+    && !(body instanceof URLSearchParams)) {
+    headers.set('Content-Type', 'application/json');
+    body = JSON.stringify(body);
+  }
+
+  let response;
+  try {
+    response = await fetch(url, {
+      method: options.method || 'GET',
+      headers,
+      body: body ?? undefined,
+    });
+  } catch (cause) {
+    const error = new Error(
+      'Não foi possível conectar à API. Verifique a disponibilidade do backend e a configuração de CORS.',
+    );
+    error.cause = cause;
+    throw error;
+  }
+
+  const data = await parseResponse(response);
+  const result = {
+    data,
+    status: response.status,
+    headers: response.headers,
+  };
+
+  if (!response.ok) {
+    const error = new Error(errorMessage(response.status, data));
+    error.response = result;
+    throw error;
+  }
+
+  return result;
+}
+
+function createClient(options) {
+  return {
+    get(path, config = {}) {
+      return execute(path, { ...config, method: 'GET' }, options);
+    },
+    post(path, body, config = {}) {
+      return execute(path, { ...config, body, method: 'POST' }, options);
+    },
+    put(path, body, config = {}) {
+      return execute(path, { ...config, body, method: 'PUT' }, options);
+    },
+    delete(path, config = {}) {
+      return execute(path, { ...config, method: 'DELETE' }, options);
+    },
+  };
+}
+
+const api = createClient({ prefixApi: true, includeAuthorization: true });
+
+export const loginApi = createClient({ prefixApi: false, includeAuthorization: false });
+
+export async function listAllPages(path, { size = 100 } = {}) {
+  const firstPage = await api.get(path, { params: { page: 0, size } });
+  if (Array.isArray(firstPage.data)) return firstPage.data;
+  if (!Array.isArray(firstPage.data?.content)) {
+    throw new Error('A API retornou um formato inesperado para uma lista.');
+  }
+
+  const totalPages = Number(firstPage.data.totalPages ?? 1);
+  if (!Number.isInteger(totalPages) || totalPages < 0) {
+    throw new Error('A API retornou uma paginação inválida.');
+  }
+  if (totalPages === 0) {
+    if (firstPage.data.content.length === 0) return [];
+    throw new Error('A API retornou uma paginação inválida.');
+  }
+
+  const items = [...firstPage.data.content];
+  for (let page = 1; page < totalPages; page += 1) {
+    const response = await api.get(path, { params: { page, size } });
+    if (!Array.isArray(response.data?.content)) {
+      throw new Error('A API retornou um formato inesperado para uma lista.');
     }
+    items.push(...response.data.content);
+  }
 
-    return Promise.reject(error);
-  },
-);
+  return items;
+}
 
 export default api;

@@ -1,31 +1,31 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
-  cadastrarAluno,
-  cadastrarCoordenador,
-  cadastrarDiretor,
   cadastrarDisciplina,
-  cadastrarProfessor,
-  cadastrarResponsavel,
-  cadastrarSecretario,
   cadastrarVinculoAlunoResponsavel,
   cadastrarVinculoProfessor,
-  excluirAluno,
-  excluirProfessor,
-  excluirResponsavel,
-  excluirCoordenador,
-  excluirDiretor,
-  excluirSecretario,
-  listarAlunos,
-  listarCoordenadores,
-  listarDiretores,
   listarDisciplinas,
-  listarProfessores,
-  listarResponsaveis,
-  listarSecretarios,
-  listarTurmas,
   listarVinculosAlunoResponsavel,
   listarVinculosProfessor,
 } from '../services/schoolApi';
+import { cadastrarAluno, excluirAluno, listarAlunos } from '../services/alunos.js';
+import {
+  cadastrarCoordenador,
+  cadastrarDiretor,
+  cadastrarProfessor,
+  cadastrarResponsavel,
+  cadastrarSecretario,
+  excluirCoordenador,
+  excluirDiretor,
+  excluirProfessor,
+  excluirResponsavel,
+  excluirSecretario,
+  listarCoordenadores,
+  listarDiretores,
+  listarProfessores,
+  listarResponsaveis,
+  listarSecretarios,
+} from '../services/cadastros.js';
+import { listarTurmas } from '../services/turmas.js';
 
 const CadastrosContext = createContext(null);
 

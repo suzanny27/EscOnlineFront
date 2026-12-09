@@ -1,28 +1,49 @@
 import React, { useEffect, useState } from 'react';
-import { buscarBoletim } from '../services/Faltasservice';
+import { buscarBoletim } from '../services/boletim.js';
+import { listarNotasDoAluno } from '../services/notas.js';
 
-export default function Boletim({ matricula }) {
+export default function Boletim() {
   const [boletim, setBoletim] = useState(null);
+  const [notas, setNotas] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
+  const matriculaConsulta = String(import.meta.env?.VITE_TEST_MATRICULA || '').trim();
 
   useEffect(() => {
+    let ativo = true;
+
     async function carregar() {
+      setCarregando(true);
+      setErro('');
+      setBoletim(null);
+      setNotas([]);
+
       try {
-        if (!matricula || !Number.isInteger(Number(matricula))) {
-          setErro('Informe uma matrícula válida para consultar o boletim.');
+        if (!/^\d+$/.test(matriculaConsulta)) {
+          setErro('Configure VITE_TEST_MATRICULA com uma matrícula válida para consultar o boletim.');
           return;
         }
-        const dados = await buscarBoletim(Number(matricula));
-        setBoletim(dados);
+
+        const [dadosBoletim, notasAluno] = await Promise.all([
+          buscarBoletim(matriculaConsulta),
+          listarNotasDoAluno(matriculaConsulta),
+        ]);
+        if (ativo) {
+          setBoletim(dadosBoletim);
+          setNotas(notasAluno);
+        }
       } catch (e) {
-        setErro(e.response?.data?.message || 'Não foi possível conectar ao servidor do boletim.');
+        if (ativo) {
+          setErro(e.response?.data?.message || e.message || 'Não foi possível carregar boletim e notas.');
+        }
       } finally {
-        setCarregando(false);
+        if (ativo) setCarregando(false);
       }
     }
-    carregar();
-  }, [matricula]);
+
+    void carregar();
+    return () => { ativo = false; };
+  }, [matriculaConsulta]);
 
   if (carregando) {
     return <p className="text-sm text-slate-400">Carregando boletim...</p>;
@@ -53,7 +74,7 @@ export default function Boletim({ matricula }) {
             </tr>
           </thead>
           <tbody>
-            {boletim.disciplinas.map((d) => (
+            {(boletim.disciplinas || []).map((d) => (
               <tr key={d.disciplina} className="border-b border-slate-50 hover:bg-slate-50">
                 <td className="px-5 py-3 font-medium text-slate-700">{d.disciplina}</td>
                 <td className="px-4 py-3 text-center text-slate-500">
@@ -69,6 +90,24 @@ export default function Boletim({ matricula }) {
       <div className="px-5 py-3 border-t border-slate-100 text-right text-sm">
         <span className="text-slate-400">Média geral: </span>
         <span className="font-bold text-slate-800">{boletim.mediaGeral}</span>
+      </div>
+
+      <div className="border-t border-slate-100 px-5 py-4">
+        <h2 className="mb-3 text-sm font-bold text-slate-800">Notas registradas</h2>
+        {notas.length === 0 ? (
+          <p className="text-sm text-slate-400">Nenhuma nota individual encontrada.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {notas.map((nota) => (
+              <li key={nota.idNota} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+                <span className="text-slate-600">
+                  {nota.disciplina?.nome || 'Disciplina'} · {nota.bimestre}º bimestre
+                </span>
+                <span className="font-semibold text-slate-800">{nota.valor}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

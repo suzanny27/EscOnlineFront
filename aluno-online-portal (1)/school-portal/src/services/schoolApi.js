@@ -1,25 +1,6 @@
-import api from './api.js';
+import api, { listAllPages } from './api.js';
 
-function unwrapList(data) {
-  if (Array.isArray(data)) return data;
-  if (Array.isArray(data?.content)) return data.content;
-  throw new Error('A API retornou um formato inesperado para uma lista.');
-}
-
-async function getList(path) {
-  const { data } = await api.get(path, { params: { page: 0, size: 100 } });
-  const firstPage = unwrapList(data);
-  const totalPages = Number(data?.totalPages ?? 1);
-  if (!Number.isInteger(totalPages) || totalPages < 1) {
-    throw new Error('A API retornou uma paginação inválida.');
-  }
-  if (!Array.isArray(data?.content) || totalPages <= 1) return firstPage;
-
-  const remaining = await Promise.all(Array.from({ length: totalPages - 1 }, (_, index) =>
-    api.get(path, { params: { page: index + 1, size: 100 } }).then(({ data: page }) => unwrapList(page))
-  ));
-  return firstPage.concat(...remaining);
-}
+const getList = (path) => listAllPages(path);
 
 export const listarAlunos = () => getList('/alunos');
 export const listarTurmas = () => getList('/turmas');

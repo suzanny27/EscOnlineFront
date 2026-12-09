@@ -1,20 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { FileText, ImagePlus, Trash2, Upload } from 'lucide-react';
+import { FileText, Trash2, Upload } from 'lucide-react';
 import EmptyState from './EmptyState';
 import {
   enviarAtestado,
   excluirAtestado,
-  listarAlunos,
-  listarAtestadosDoAluno,
-  listarAtestadosDoProfessor,
-} from '../services/schoolApi';
+  listarAtestados,
+} from '../services/atestados.js';
+import { listarAlunos } from '../services/alunos.js';
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
-const ALLOWED_EXTENSIONS = /\.(pdf|jpe?g|png|webp)$/i;
 
-export default function AtestadosPanel({ perfil = 'aluno', matriculaInicial = '', professorIdInicial = '' }) {
+export default function AtestadosPanel({ perfil = 'aluno', professorIdInicial = '' }) {
+  const matriculaConsulta = String(import.meta.env?.VITE_TEST_MATRICULA || '').trim();
   const [alunos, setAlunos] = useState([]);
-  const [matriculaSelecionada, setMatriculaSelecionada] = useState(String(matriculaInicial || ''));
+  const [matriculaSelecionada, setMatriculaSelecionada] = useState(
+    perfil === 'aluno' ? matriculaConsulta : '',
+  );
   const [professorId, setProfessorId] = useState(String(professorIdInicial || ''));
   const [arquivo, setArquivo] = useState(null);
   const [inputArquivoKey, setInputArquivoKey] = useState(0);
@@ -22,6 +23,7 @@ export default function AtestadosPanel({ perfil = 'aluno', matriculaInicial = ''
   const [carregando, setCarregando] = useState(false);
   const [carregandoAlunos, setCarregandoAlunos] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [excluindoId, setExcluindoId] = useState(null);
   const [erro, setErro] = useState('');
   const [mensagem, setMensagem] = useState('');
 
@@ -46,29 +48,34 @@ export default function AtestadosPanel({ perfil = 'aluno', matriculaInicial = ''
 
   useEffect(() => {
     let ativo = true;
-    const identificador = perfil === 'aluno' ? matriculaInicial : professorId;
+    const identificador = perfil === 'aluno' ? matriculaConsulta : professorId;
     if (!/^\d+$/.test(String(identificador || ''))) {
       setAtestados([]);
-      if (perfil === 'professor') setErro('Informe o ID numérico do professor para carregar os atestados.');
+      setErro(perfil === 'aluno'
+        ? 'Configure VITE_TEST_MATRICULA com uma matrícula válida para consultar os atestados.'
+        : 'Informe o ID numérico do professor para carregar os atestados.');
       setCarregando(false);
       return undefined;
     }
 
     setErro('');
     setCarregando(true);
-    const consulta = perfil === 'aluno'
-      ? listarAtestadosDoAluno(identificador)
-      : listarAtestadosDoProfessor(identificador);
 
-    consulta
-      .then((lista) => { if (ativo) setAtestados(lista); })
+    listarAtestados()
+      .then((lista) => {
+        const campoPerfil = perfil === 'aluno' ? 'matricula' : 'professorId';
+        const filtrados = lista.filter(
+          (atestado) => String(atestado[campoPerfil]) === String(identificador),
+        );
+        if (ativo) setAtestados(filtrados);
+      })
       .catch((cause) => {
-        if (ativo) setErro(cause.response?.data?.message || 'Não foi possível carregar os atestados.');
+        if (ativo) setErro(cause.response?.data?.message || cause.message || 'Não foi possível carregar os atestados.');
       })
       .finally(() => { if (ativo) setCarregando(false); });
 
     return () => { ativo = false; };
-  }, [matriculaInicial, perfil, professorId]);
+  }, [matriculaConsulta, perfil, professorId]);
 
   async function enviar(event) {
     event.preventDefault();
@@ -76,18 +83,19 @@ export default function AtestadosPanel({ perfil = 'aluno', matriculaInicial = ''
     setMensagem('');
 
     if (!arquivo) {
-      setErro('Selecione uma foto ou um PDF.');
+      setErro('Selecione um arquivo PDF.');
       return;
     }
-    if (!ALLOWED_EXTENSIONS.test(arquivo.name)) {
-      setErro('Formatos permitidos: PDF, JPG, PNG ou WEBP.');
+    if (!/\.pdf$/i.test(arquivo.name) || (arquivo.type && arquivo.type !== 'application/pdf')) {
+      setErro('Envie somente arquivos PDF.');
       return;
     }
     if (arquivo.size > MAX_FILE_SIZE) {
       setErro('O arquivo deve ter no máximo 50 MB.');
       return;
     }
-    if (!/^\d+$/.test(String(matriculaSelecionada || ''))) {
+    const matriculaArquivo = perfil === 'aluno' ? matriculaConsulta : matriculaSelecionada;
+    if (!/^\d+$/.test(String(matriculaArquivo || ''))) {
       setErro('Selecione uma matrícula válida.');
       return;
     }
@@ -100,13 +108,14 @@ export default function AtestadosPanel({ perfil = 'aluno', matriculaInicial = ''
     try {
       await enviarAtestado({
         arquivo,
-        matricula: Number(matriculaSelecionada),
+        matricula: Number(matriculaArquivo),
         professorId: perfil === 'professor' ? Number(professorId) : undefined,
       });
-      const consulta = perfil === 'aluno'
-        ? listarAtestadosDoAluno(matriculaSelecionada)
-        : listarAtestadosDoProfessor(professorId);
-      setAtestados(await consulta);
+      const lista = await listarAtestados();
+      const campoPerfil = perfil === 'aluno' ? 'matricula' : 'professorId';
+      setAtestados(lista.filter(
+        (atestado) => String(atestado[campoPerfil]) === String(perfil === 'aluno' ? matriculaConsulta : professorId),
+      ));
       setArquivo(null);
       setInputArquivoKey((key) => key + 1);
       setMensagem('Atestado enviado com sucesso.');
@@ -122,15 +131,21 @@ export default function AtestadosPanel({ perfil = 'aluno', matriculaInicial = ''
   async function remover(atestado) {
     if (!window.confirm(`Excluir o arquivo ${atestado.nomeArquivo}?`)) return;
     setErro('');
+    setMensagem('');
+    setExcluindoId(atestado.id);
     try {
       await excluirAtestado(atestado.id);
-      const identificador = perfil === 'aluno' ? matriculaInicial : professorId;
-      const lista = perfil === 'aluno'
-        ? await listarAtestadosDoAluno(identificador)
-        : await listarAtestadosDoProfessor(identificador);
-      setAtestados(lista);
+      const lista = await listarAtestados();
+      const campoPerfil = perfil === 'aluno' ? 'matricula' : 'professorId';
+      const identificador = perfil === 'aluno' ? matriculaConsulta : professorId;
+      setAtestados(lista.filter(
+        (item) => String(item[campoPerfil]) === String(identificador),
+      ));
+      setMensagem('Atestado excluído com sucesso.');
     } catch (cause) {
       setErro(cause.response?.data?.message || cause.message || 'Não foi possível excluir o atestado.');
+    } finally {
+      setExcluindoId(null);
     }
   }
 
@@ -138,7 +153,7 @@ export default function AtestadosPanel({ perfil = 'aluno', matriculaInicial = ''
     <div className="space-y-5">
       <form onSubmit={enviar} className="space-y-4 rounded-xl2 border border-slate-200 bg-white p-5 shadow-card">
         <div className="flex items-center gap-2">
-          <ImagePlus className="h-5 w-5 text-brand-action" />
+          <FileText className="h-5 w-5 text-brand-action" />
           <h2 className="text-sm font-bold text-slate-800">Anexar atestado</h2>
         </div>
 
@@ -157,12 +172,12 @@ export default function AtestadosPanel({ perfil = 'aluno', matriculaInicial = ''
             </label>
           </div>
         ) : (
-          <p className="text-sm text-slate-500">Matrícula: {matriculaInicial || 'não informada'}</p>
+          <p className="text-sm text-slate-500">Matrícula: {matriculaConsulta || 'não informada'}</p>
         )}
 
         <label className="block text-xs font-semibold text-slate-500">
-          Arquivo (PDF, JPG, PNG ou WEBP; até 50 MB)
-          <input key={inputArquivoKey} required type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onChange={(event) => setArquivo(event.target.files?.[0] ?? null)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-slate-700" />
+          Arquivo (PDF; até 50 MB)
+          <input key={inputArquivoKey} required type="file" accept=".pdf,application/pdf" onChange={(event) => setArquivo(event.target.files?.[0] ?? null)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-slate-700" />
         </label>
 
         {erro && <p role="alert" className="text-sm text-rose-700">{erro}</p>}
@@ -187,7 +202,7 @@ export default function AtestadosPanel({ perfil = 'aluno', matriculaInicial = ''
                 </a>
                 <div className="flex items-center gap-3">
                   {atestado.matricula != null && <span className="text-xs text-slate-500">Matrícula {atestado.matricula}</span>}
-                  <button type="button" onClick={() => remover(atestado)} aria-label={`Excluir ${atestado.nomeArquivo}`} title="Excluir atestado" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600">
+                  <button type="button" onClick={() => remover(atestado)} disabled={excluindoId === atestado.id} aria-label={`Excluir ${atestado.nomeArquivo}`} title="Excluir atestado" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-wait disabled:opacity-50">
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>

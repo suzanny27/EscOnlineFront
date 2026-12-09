@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import api, { loginApi } from '../src/services/api.js';
+import api from '../src/services/api.js';
 import { login, logout } from '../src/services/authService.js';
 
 test('login sends credentials, stores the token, and authenticates API requests', async () => {
-  const previousAdapter = loginApi.defaults.adapter;
+  const previousFetch = globalThis.fetch;
+  const previousUrl = process.env.VITE_API_URL;
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
   const storedValues = new Map();
+  const requests = [];
   Object.defineProperty(globalThis, 'sessionStorage', {
     configurable: true,
     value: {
@@ -16,37 +18,41 @@ test('login sends credentials, stores the token, and authenticates API requests'
     },
   });
 
-  let request;
-  loginApi.defaults.adapter = async (config) => {
-    request = config;
-    return {
-      config,
-      data: { token: 'test-token', tipo: 'Bearer', id: 1, nome: 'Admin', email: 'admin@escola.com', perfil: 'ADMIN' },
-      headers: {},
+  process.env.VITE_API_URL = 'https://api.example.test';
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, options });
+    const data = requests.length === 1
+      ? { token: 'test-token', tipo: 'Bearer', id: 1, nome: 'Admin', email: 'admin@escola.com', perfil: 'ADMIN' }
+      : [];
+    return new Response(JSON.stringify(data), {
       status: 200,
-      statusText: 'OK',
-    };
+      headers: { 'Content-Type': 'application/json' },
+    });
   };
 
   try {
     const user = await login({ email: 'admin@escola.com', senha: 'senha-segura' });
 
-    assert.equal(request.url, '/auth/login');
-    assert.equal(request.baseURL, 'https://aluno-online-1.onrender.com');
-    assert.equal(loginApi.interceptors.request.handlers.length, 0);
-    assert.deepEqual(JSON.parse(request.data), { email: 'admin@escola.com', senha: 'senha-segura' });
+    assert.equal(requests[0].url, 'https://api.example.test/auth/login');
+    assert.deepEqual(JSON.parse(requests[0].options.body), {
+      email: 'admin@escola.com',
+      senha: 'senha-segura',
+    });
+    assert.equal(requests[0].options.headers.has('Authorization'), false);
     assert.equal(user.role, 'gestao');
     assert.equal(storedValues.get('authToken'), 'test-token');
     assert.deepEqual([...storedValues.keys()], ['authToken']);
 
-    const authorize = api.interceptors.request.handlers[0].fulfilled;
-    const config = await authorize({ headers: {} });
-    assert.equal(config.headers.Authorization, 'Bearer test-token');
+    await api.get('/alunos');
+    assert.equal(requests[1].url, 'https://api.example.test/api/alunos');
+    assert.equal(requests[1].options.headers.get('Authorization'), 'Bearer test-token');
 
     logout();
     assert.equal(storedValues.has('authToken'), false);
   } finally {
-    loginApi.defaults.adapter = previousAdapter;
+    globalThis.fetch = previousFetch;
+    if (previousUrl === undefined) delete process.env.VITE_API_URL;
+    else process.env.VITE_API_URL = previousUrl;
     if (previousStorage) {
       Object.defineProperty(globalThis, 'sessionStorage', previousStorage);
     } else {

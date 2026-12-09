@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import PageHeader from '../../components/PageHeader';
 import StatusBadge from '../../components/StatusBadge';
-import { atualizarTurma, cadastrarTurma, excluirTurma, listarAlunos, listarTurmas, listarVinculosProfessor } from '../../services/schoolApi';
+import { listarAlunos, listarVinculosProfessor } from '../../services/schoolApi';
+import { atualizarTurma, cadastrarTurma, excluirTurma, listarTurmas } from '../../services/turmas.js';
 
 export default function Turmas() {
   const [anoFiltro, setAnoFiltro] = useState('Todos');
