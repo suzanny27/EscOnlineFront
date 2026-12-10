@@ -38,6 +38,29 @@ test('API client uses VITE_API_URL, prefixes business routes, and adds the beare
   }
 });
 
+test('API client sends cadastro requests to the documented backend when VITE_API_URL is unset', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalUrl = process.env.VITE_API_URL;
+  let request;
+
+  process.env.VITE_API_URL = '';
+  globalThis.fetch = async (url, options) => {
+    request = { url, options };
+    return new Response('{}', { status: 201 });
+  };
+
+  try {
+    await api.post('/turmas', { anoSerie: '1º Ano', nome: 'Turma A' });
+
+    assert.equal(request.url, 'https://aluno-online-1.onrender.com/api/turmas');
+    assert.deepEqual(JSON.parse(request.options.body), { anoSerie: '1º Ano', nome: 'Turma A' });
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalUrl === undefined) delete process.env.VITE_API_URL;
+    else process.env.VITE_API_URL = originalUrl;
+  }
+});
+
 test('login client calls the auth route without an API prefix or authorization header', async () => {
   const originalFetch = globalThis.fetch;
   const originalUrl = process.env.VITE_API_URL;

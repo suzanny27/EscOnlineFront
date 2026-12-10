@@ -1,7 +1,8 @@
 # Aluno Online — Frontend
 
 Aplicação frontend em React, Vite e Tailwind CSS para o portal Aluno Online.
-Os dados acadêmicos vêm da API configurada por `VITE_API_URL`.
+Os dados acadêmicos vêm da API configurada por `VITE_API_URL`, que por padrão
+usa `https://aluno-online-1.onrender.com`.
 
 ## Como rodar
 

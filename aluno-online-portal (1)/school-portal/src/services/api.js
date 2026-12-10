@@ -1,6 +1,7 @@
 import { clearAuthSession, readAuthSession } from './authSession.js';
 
 const API_PREFIX = '/api';
+const DEFAULT_API_URL = 'https://aluno-online-1.onrender.com';
 
 function getBaseUrl() {
   const configuredUrl = import.meta.env?.VITE_API_URL
@@ -81,7 +82,7 @@ async function execute(
   { prefixApi = true, includeAuthorization = true, timeoutMs: clientTimeoutMs = 0 } = {},
 ) {
   const requestPath = buildPath(path, prefixApi);
-  const baseUrl = getBaseUrl();
+  const baseUrl = getBaseUrl() || DEFAULT_API_URL;
   const url = appendParams(
     /^https?:\/\//i.test(requestPath) ? requestPath : `${baseUrl}${requestPath}`,
     options.params,
