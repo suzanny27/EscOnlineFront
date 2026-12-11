@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Users } from 'lucide-react';
 import EmptyState from '../../components/EmptyState';
-import { listarAlunos, listarVinculosProfessor } from '../../services/schoolApi';
+import { listarAlunos } from '../../services/schoolApi';
+import { listarTurmasProfessor } from '../../services/professores.js';
 
 export default function Turmas({ matricula }) {
   const [turmas, setTurmas] = useState([]);
@@ -11,19 +12,17 @@ export default function Turmas({ matricula }) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([listarVinculosProfessor(), listarAlunos()])
+    Promise.all([listarTurmasProfessor(matricula), listarAlunos()])
       .then(([vinculos, alunosApi]) => {
         if (!active) return;
         const porTurma = new Map();
-        vinculos
-          .filter((vinculo) => String(vinculo.professor?.idProfessor) === String(matricula))
-          .forEach((vinculo) => {
-            const turma = vinculo.turma;
-            if (!turma) return;
-            const atual = porTurma.get(turma.idTurma) ?? { ...turma, disciplinas: new Set() };
-            if (vinculo.disciplina?.nome) atual.disciplinas.add(vinculo.disciplina.nome);
-            porTurma.set(turma.idTurma, atual);
-          });
+        vinculos.forEach((vinculo) => {
+          const turma = vinculo.turma;
+          if (!turma) return;
+          const atual = porTurma.get(turma.idTurma) ?? { ...turma, disciplinas: new Set() };
+          if (vinculo.disciplina?.nome) atual.disciplinas.add(vinculo.disciplina.nome);
+          porTurma.set(turma.idTurma, atual);
+        });
         setTurmas([...porTurma.values()].map((turma) => ({
           ...turma,
           disciplinas: [...turma.disciplinas],

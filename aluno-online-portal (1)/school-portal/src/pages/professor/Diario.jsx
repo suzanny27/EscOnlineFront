@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { NotebookPen } from 'lucide-react';
+import { ClipboardCheck, NotebookPen } from 'lucide-react';
 import EmptyState from '../../components/EmptyState';
 import AtestadosPanel from '../../components/AtestadosPanel';
-import { listarAlunos, listarNotas, listarVinculosProfessor } from '../../services/schoolApi';
+import LancarFrequencia from '../../components/LancarFrequencia';
+import { listarAlunos, listarNotas } from '../../services/schoolApi';
+import { listarTurmasProfessor } from '../../services/professores.js';
 
 export default function Diario({ matricula }) {
   const [activeTab, setActiveTab] = useState('diario');
@@ -12,11 +14,10 @@ export default function Diario({ matricula }) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([listarAlunos(), listarNotas(), listarVinculosProfessor()])
+    Promise.all([listarAlunos(), listarNotas(), listarTurmasProfessor(matricula)])
       .then(([alunos, notas, vinculos]) => {
         if (!active) return;
         const turmasDoProfessor = new Set(vinculos
-          .filter((vinculo) => String(vinculo.professor?.idProfessor) === String(matricula))
           .map((vinculo) => vinculo.turma?.idTurma)
           .filter(Boolean));
         const matriculasDosAlunos = new Set(alunos
@@ -35,11 +36,14 @@ export default function Diario({ matricula }) {
     <div>
       <div className="mb-4 inline-flex rounded-lg bg-slate-100 p-1" role="group" aria-label="Seção do diário">
         <button type="button" onClick={() => setActiveTab('diario')} aria-pressed={activeTab === 'diario'} className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold ${activeTab === 'diario' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'}`}><NotebookPen size={16} />Diário</button>
+        <button type="button" onClick={() => setActiveTab('frequencia')} aria-pressed={activeTab === 'frequencia'} className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold ${activeTab === 'frequencia' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'}`}><ClipboardCheck size={16} />Frequência</button>
         <button type="button" onClick={() => setActiveTab('atestados')} aria-pressed={activeTab === 'atestados'} className={`rounded-md px-3 py-2 text-sm font-semibold ${activeTab === 'atestados' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'}`}>Atestados</button>
       </div>
 
       {activeTab === 'atestados' ? (
-        <AtestadosPanel perfil="professor" professorIdInicial={matricula} />
+        <AtestadosPanel perfil="professor" permitirEnvio />
+      ) : activeTab === 'frequencia' ? (
+        <LancarFrequencia professorId={matricula} />
       ) : <>
       <div className="mb-6">
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800">

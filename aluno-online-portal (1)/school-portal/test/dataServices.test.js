@@ -4,10 +4,12 @@ import api from '../src/services/api.js';
 import { listarAlunos } from '../src/services/alunos.js';
 import { buscarBoletim } from '../src/services/boletim.js';
 import { cadastrarDiretor, cadastrarProfessor, listarDiretores } from '../src/services/cadastros.js';
-import { enviarAtestado, listarAtestados } from '../src/services/atestados.js';
+import { enviarAtestado, excluirAtestado, listarAtestados } from '../src/services/atestados.js';
 import { listarNotasDoAluno } from '../src/services/notas.js';
 import { authManagementApi } from '../src/services/api.js';
 import { cadastrarUsuario } from '../src/services/usuarios.js';
+import { buscarFrequencia, lancarFrequencia } from '../src/services/Faltasservice.js';
+import { listarTurmasProfessor } from '../src/services/professores.js';
 
 test('student services use the requested boletim and notas routes', async () => {
   const originalGet = api.get;
@@ -154,31 +156,112 @@ test('user registration service sends the account fields for a school profile', 
   }
 });
 
-test('certificate services use the upload and list routes with multipart fields', async () => {
+test('certificate services use the authenticated monthly contract and multipart fields', async () => {
   const originalGet = api.get;
   const originalPost = api.post;
+  const originalDelete = api.delete;
   const requests = [];
-  api.get = async (path) => {
-    requests.push({ method: 'GET', path });
+  api.get = async (path, config) => {
+    requests.push({ method: 'GET', path, config });
     return { data: [] };
   };
   api.post = async (path, body) => {
     requests.push({ method: 'POST', path, body });
+    return { data: { id: 8 } };
+  };
+  api.delete = async (path) => {
+    requests.push({ method: 'DELETE', path });
     return { data: 'ok' };
   };
 
   try {
     const arquivo = new Blob(['pdf'], { type: 'application/pdf' });
-    await enviarAtestado({ arquivo, matricula: 123, professorId: 7 });
-    await listarAtestados();
+    await enviarAtestado({ arquivo, data: '2026-12-10' });
+    await listarAtestados('2026-12');
+    await excluirAtestado(8);
 
     assert.equal(requests[0].method, 'POST');
     assert.equal(requests[0].path, '/Atestados/upload');
     assert.equal(requests[0].body.get('arquivo').type, 'application/pdf');
     assert.equal(requests[0].body.get('arquivo').size, arquivo.size);
-    assert.equal(requests[0].body.get('matricula'), '123');
-    assert.equal(requests[0].body.get('professorId'), '7');
-    assert.deepEqual(requests[1], { method: 'GET', path: '/Atestados/' });
+    assert.equal(requests[0].body.get('data'), '2026-12-10');
+    assert.equal(requests[0].body.has('matricula'), false);
+    assert.equal(requests[0].body.has('professorId'), false);
+    assert.deepEqual(requests[1], {
+      method: 'GET',
+      path: '/Atestados',
+      config: { params: { mes: '2026-12' } },
+    });
+    assert.deepEqual(requests[2], { method: 'DELETE', path: '/Atestados/8' });
+  } finally {
+    api.get = originalGet;
+    api.post = originalPost;
+    api.delete = originalDelete;
+  }
+});
+
+test('frequency and professor turma services use the backend contracts', async () => {
+  const originalGet = api.get;
+  const originalPost = api.post;
+  const requests = [];
+  api.get = async (path, config) => {
+    const request = { method: 'GET', path };
+    if (config) request.config = config;
+    requests.push(request);
+    return { data: [] };
+  };
+  api.post = async (path, body) => {
+    requests.push({ method: 'POST', path, body });
+    return { data: { id: 4, ...body } };
+  };
+
+  const payload = {
+    matricula: 123,
+    disciplinaId: 5,
+    data: '2026-12-10',
+    presente: false,
+    justificativa: 'Atestado',
+  };
+
+  try {
+    assert.deepEqual(await buscarFrequencia(123, '2026-12'), []);
+    assert.deepEqual(await listarTurmasProfessor(7), []);
+    assert.deepEqual(await lancarFrequencia(payload), { id: 4, ...payload });
+    assert.deepEqual(requests, [
+      { method: 'GET', path: '/frequencia/aluno/123', config: { params: { mes: '2026-12' } } },
+      { method: 'GET', path: '/professores/7/turmas' },
+      { method: 'POST', path: '/frequencia', body: payload },
+    ]);
+  } finally {
+    api.get = originalGet;
+    api.post = originalPost;
+  }
+});
+
+test('certificate and frequency services report unavailable resources for 404 and 405', async () => {
+  const originalGet = api.get;
+  const originalPost = api.post;
+  api.get = async () => {
+    const error = new Error('Not found');
+    error.response = { status: 404 };
+    throw error;
+  };
+  api.post = async () => {
+    const error = new Error('Method not allowed');
+    error.response = { status: 405 };
+    throw error;
+  };
+
+  try {
+    await assert.rejects(listarAtestados('2026-12'), {
+      message: 'Recurso ainda indisponível no servidor',
+    });
+    await assert.rejects(buscarFrequencia(123, '2026-12'), {
+      message: 'Recurso ainda indisponível no servidor',
+    });
+    await assert.rejects(lancarFrequencia({}), {
+      message: 'Recurso ainda indisponível no servidor',
+    });
   } finally {
     api.get = originalGet;
     api.post = originalPost;

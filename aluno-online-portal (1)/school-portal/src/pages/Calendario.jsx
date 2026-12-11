@@ -3,12 +3,14 @@ import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import Breadcrumb from '../components/Breadcrumb';
 import EmptyState from '../components/EmptyState';
 import Modal from '../components/Modal';
+import AtestadosPanel from '../components/AtestadosPanel';
 import {
   atualizarEventoLetivo,
   cadastrarEventoLetivo,
   excluirEventoLetivo,
   listarEventosLetivos,
 } from '../services/calendario.js';
+import { listarAtestados } from '../services/atestados.js';
 
 const MONTHS = [
   'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
@@ -35,8 +37,11 @@ export default function Calendario({ role = 'aluno' }) {
   const today = new Date();
   const [visibleMonth, setVisibleMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [eventos, setEventos] = useState([]);
+  const [atestados, setAtestados] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingAtestados, setLoadingAtestados] = useState(true);
   const [error, setError] = useState('');
+  const [atestadoError, setAtestadoError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [selectedDate, setSelectedDate] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
@@ -48,6 +53,7 @@ export default function Calendario({ role = 'aluno' }) {
   const isManagement = role === 'gestao';
   const year = visibleMonth.getFullYear();
   const month = visibleMonth.getMonth();
+  const mes = `${year}-${String(month + 1).padStart(2, '0')}`;
 
   useEffect(() => {
     let active = true;
@@ -71,6 +77,27 @@ export default function Calendario({ role = 'aluno' }) {
     return () => { active = false; };
   }, [year, refresh]);
 
+  useEffect(() => {
+    let active = true;
+    setLoadingAtestados(true);
+    setAtestadoError('');
+
+    listarAtestados(mes)
+      .then((items) => {
+        if (active) setAtestados(items);
+      })
+      .catch((cause) => {
+        if (!active) return;
+        setAtestados([]);
+        setAtestadoError(cause.response?.data?.message || cause.message || 'Não foi possível carregar os atestados.');
+      })
+      .finally(() => {
+        if (active) setLoadingAtestados(false);
+      });
+
+    return () => { active = false; };
+  }, [mes]);
+
   const eventosDoMes = useMemo(
     () => eventos.filter((evento) => {
       const [eventYear, eventMonth] = String(evento.data ?? '').split('-').map(Number);
@@ -85,6 +112,14 @@ export default function Calendario({ role = 'aluno' }) {
       return groups;
     }, new Map()),
     [eventosDoMes]
+  );
+  const atestadosPorData = useMemo(
+    () => atestados.reduce((groups, atestado) => {
+      if (!groups.has(atestado.data)) groups.set(atestado.data, []);
+      groups.get(atestado.data).push(atestado);
+      return groups;
+    }, new Map()),
+    [atestados]
   );
 
   const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
@@ -199,6 +234,8 @@ export default function Calendario({ role = 'aluno' }) {
 
         {loading && <p role="status" className="mb-4 text-sm text-slate-500">Carregando calendário letivo...</p>}
         {error && <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+        {loadingAtestados && <p role="status" className="mb-2 text-sm text-slate-500">Carregando marcadores de atestados...</p>}
+        {atestadoError && <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{atestadoError}</p>}
 
         <div className="grid grid-cols-7 border-b border-slate-100 pb-2 text-center text-xs font-semibold text-slate-400">
           {WEEKDAYS.map((day) => <div key={day} className="py-2">{day}</div>)}
@@ -208,13 +245,14 @@ export default function Calendario({ role = 'aluno' }) {
             if (day == null) return <div key={key} className="min-h-20 border-b border-r border-slate-100 sm:min-h-24" />;
             const dateKey = formatDateKey(new Date(year, month, day));
             const dayEvents = eventosPorData.get(dateKey) ?? [];
+            const dayAtestados = atestadosPorData.get(dateKey) ?? [];
             const isToday = dateKey === formatDateKey(today);
             return (
               <button
                 key={key}
                 type="button"
                 onClick={() => openDay(day)}
-                aria-label={`${formatSelectedDate(dateKey)}${dayEvents.length ? `, ${dayEvents.length} evento(s)` : ''}`}
+                aria-label={`${formatSelectedDate(dateKey)}${dayEvents.length ? `, ${dayEvents.length} evento(s)` : ''}${dayAtestados.length ? `, ${dayAtestados.length} atestado(s)` : ''}`}
                 className="min-h-20 border-b border-r border-slate-100 p-1.5 text-left transition-colors hover:bg-slate-50 sm:min-h-24 sm:p-2"
                 style={isToday ? { backgroundColor: 'rgb(var(--accent-50))' } : undefined}
               >
@@ -231,6 +269,12 @@ export default function Calendario({ role = 'aluno' }) {
                     </span>
                   ))}
                   {dayEvents.length > 2 && <span className="block text-[10px] text-slate-500">+{dayEvents.length - 2} eventos</span>}
+                  {dayAtestados.length > 0 && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600">
+                      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: 'rgb(var(--accent-700))' }} />
+                      {dayAtestados.length} atestado{dayAtestados.length > 1 ? 's' : ''}
+                    </span>
+                  )}
                 </span>
               </button>
             );
@@ -300,6 +344,18 @@ export default function Calendario({ role = 'aluno' }) {
               )}
             </>
           )}
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <AtestadosPanel
+              perfil={role}
+              mes={mes}
+              dataSelecionada={selectedDate}
+              permitirEnvio={role === 'aluno' || role === 'professor'}
+              onAtestadosAtualizados={(items) => {
+                setAtestados(items);
+                setAtestadoError('');
+              }}
+            />
+          </div>
         </div>
       </Modal>
     </div>
