@@ -196,7 +196,8 @@ export function CadastrosProvider({ children }) {
     const salvo = await cadastrarProfessor({
       nome: dados.nomeCompleto.trim(),
       cpf: dados.cpf.replace(/\D/g, ''),
-      email: dados.email || null,
+      email: dados.email.trim().toLowerCase(),
+      senha: dados.senha,
       telefone: dados.telefone || null,
     });
     try {
@@ -216,7 +217,9 @@ export function CadastrosProvider({ children }) {
       )));
     } catch (erro) {
       await refresh();
-      throw new Error(`Professor cadastrado, mas não foi possível salvar os vínculos: ${erro.response?.data?.message || erro.message}`);
+      const error = new Error('Professor cadastrado, mas não foi possível salvar os vínculos.');
+      error.profileSaved = true;
+      throw error;
     }
 
     await refresh();

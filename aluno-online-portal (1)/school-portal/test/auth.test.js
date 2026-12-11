@@ -66,6 +66,7 @@ test('login sends credentials, checks selected role, stores the full session, an
     assert.equal(requests[0].options.headers.has('Authorization'), false);
     assert.equal(user.role, 'gestao');
     assert.deepEqual(JSON.parse(storedValues.get('authSession')), user);
+    assert.equal(Object.hasOwn(JSON.parse(storedValues.get('authSession')), 'senha'), false);
 
     await api.get('/alunos');
     assert.equal(requests[1].url, 'https://api.example.test/api/alunos');
@@ -77,6 +78,85 @@ test('login sends credentials, checks selected role, stores the full session, an
     globalThis.fetch = previousFetch;
     if (previousUrl === undefined) delete process.env.VITE_API_URL;
     else process.env.VITE_API_URL = previousUrl;
+    restoreStorage();
+  }
+});
+
+test('responsible login sends its flag and stores the linked student matricula', async () => {
+  const previousFetch = globalThis.fetch;
+  const previousUrl = process.env.VITE_API_URL;
+  const storedValues = new Map();
+  const restoreStorage = installStorage(storedValues);
+  let request;
+
+  process.env.VITE_API_URL = 'https://api.example.test';
+  globalThis.fetch = async (url, options) => {
+    request = { url, options };
+    return new Response(JSON.stringify({
+      token: 'responsible-token',
+      tipo: 'Bearer',
+      id: 8,
+      nome: 'Responsável',
+      email: 'responsavel@example.test',
+      perfil: 'RESPONSAVEL',
+      perfilId: 31,
+      alunoMatricula: 12345,
+    }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+
+  try {
+    const user = await login({
+      email: 'aluno@example.test',
+      senha: 'senha-secreta',
+      expectedRole: 'responsavel',
+      comoResponsavel: true,
+    });
+
+    assert.equal(request.url, 'https://api.example.test/auth/login');
+    assert.deepEqual(JSON.parse(request.options.body), {
+      email: 'aluno@example.test',
+      senha: 'senha-secreta',
+      comoResponsavel: true,
+    });
+    assert.equal(user.role, 'responsavel');
+    assert.equal(user.alunoMatricula, 12345);
+    assert.equal(getMatricula(), '12345');
+    const savedSession = JSON.parse(storedValues.get('authSession'));
+    assert.equal(savedSession.alunoMatricula, 12345);
+    assert.equal(Object.hasOwn(savedSession, 'senha'), false);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousUrl === undefined) delete process.env.VITE_API_URL;
+    else process.env.VITE_API_URL = previousUrl;
+    restoreStorage();
+  }
+});
+
+test('login errors never expose the submitted password', async () => {
+  const previousFetch = globalThis.fetch;
+  const restoreStorage = installStorage(new Map());
+  const senha = 'senha-que-nao-pode-aparecer';
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    message: `Falha ao validar ${senha}`,
+  }), {
+    status: 500,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  try {
+    await assert.rejects(
+      login({ email: 'user@example.test', senha, expectedRole: 'aluno' }),
+      (error) => {
+        assert.equal(error.response.status, 500);
+        assert.doesNotMatch(error.message, new RegExp(senha));
+        return true;
+      },
+    );
+  } finally {
+    globalThis.fetch = previousFetch;
     restoreStorage();
   }
 });

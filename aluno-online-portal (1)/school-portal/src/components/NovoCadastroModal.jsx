@@ -31,7 +31,7 @@ const ALUNO_INICIAL = {
 };
 
 const PROFESSOR_INICIAL = {
-  nomeCompleto: '', nomeSocial: '', dataNascimento: '', email: '', telefone: '',
+  nomeCompleto: '', nomeSocial: '', dataNascimento: '', email: '', senha: '', confirmarSenha: '', telefone: '',
   cpf: '', rg: '', etnia: '',
   endereco: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '', cep: '',
   formacaoAcademica: '', instituicaoFormacao: '', grauFormacao: '',
@@ -51,6 +51,14 @@ const FUNCIONARIO_INICIAL = {
 
 function utf8ByteLength(value) {
   return new TextEncoder().encode(value).length;
+}
+
+function safeErrorMessage(error, secrets) {
+  const rawMessage = error.response?.data?.message || error.message || 'Não foi possível salvar o cadastro.';
+  return secrets.filter(Boolean).reduce(
+    (message, secret) => message.split(secret).join('[redigida]'),
+    String(rawMessage),
+  );
 }
 
 export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfessor, onSaveResponsavel, onSaveFuncionario, turmasApi = [], alunosApi = [] }) {
@@ -108,6 +116,9 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
     if (!professorForm.nomeCompleto.trim()) next.nomeCompleto = 'Informe o nome completo do professor.';
     if (!professorForm.dataNascimento) next.dataNascimento = 'Informe a data de nascimento.';
     if (!professorForm.cpf.trim()) next.cpf = 'Informe o CPF do professor.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(professorForm.email.trim())) next.email = 'Informe um e-mail válido para acesso.';
+    if (professorForm.senha.length < 8) next.senha = 'A senha deve ter pelo menos 8 caracteres.';
+    if (professorForm.confirmarSenha !== professorForm.senha) next.confirmarSenha = 'As senhas não conferem.';
     if (!professorForm.areaAtuacao.trim()) next.areaAtuacao = 'Informe a área de atuação.';
     if (!professorForm.disciplinas.trim()) next.disciplinas = 'Informe ao menos uma disciplina.';
     if (professorForm.turmasIds.length === 0) next.turmasIds = 'Selecione ao menos uma turma.';
@@ -147,7 +158,7 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
         if (typeof error.retryAccount === 'function') {
           setRetryAccount(() => error.retryAccount);
         }
-        setSaveError(error.response?.data?.message || error.message || 'Não foi possível salvar o cadastro.');
+        setSaveError(safeErrorMessage(error, [alunoForm.senha, professorForm.senha, professorForm.confirmarSenha]));
         setSaving(false);
         return;
       }
@@ -157,7 +168,10 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
       try {
         await onSaveProfessor({ ...professorForm });
       } catch (error) {
-        setSaveError(error.response?.data?.message || error.message || 'Não foi possível salvar o cadastro.');
+        if (error.profileSaved) {
+          setProfessorForm((current) => ({ ...current, senha: '', confirmarSenha: '' }));
+        }
+        setSaveError(safeErrorMessage(error, [alunoForm.senha, professorForm.senha, professorForm.confirmarSenha]));
         setSaving(false);
         return;
       }
@@ -167,7 +181,7 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
       try {
         await onSaveResponsavel({ ...responsavelForm });
       } catch (error) {
-        setSaveError(error.response?.data?.message || error.message || 'Não foi possível salvar o cadastro.');
+        setSaveError(safeErrorMessage(error, [alunoForm.senha, professorForm.senha, professorForm.confirmarSenha]));
         setSaving(false);
         return;
       }
@@ -177,12 +191,13 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
       try {
         await onSaveFuncionario({ ...funcionarioForm });
       } catch (error) {
-        setSaveError(error.response?.data?.message || error.message || 'Não foi possível salvar o cadastro.');
+        setSaveError(safeErrorMessage(error, [alunoForm.senha, professorForm.senha, professorForm.confirmarSenha]));
         setSaving(false);
         return;
       }
     }
     if (tipo === 'aluno') setAlunoForm(ALUNO_INICIAL);
+    else if (tipo === 'professor') setProfessorForm(PROFESSOR_INICIAL);
     setSaved(true);
     setSaving(false);
     setTimeout(onClose, 800);
@@ -199,7 +214,7 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
       setSaved(true);
       setTimeout(onClose, 800);
     } catch (error) {
-      setSaveError(error.response?.data?.message || error.message || 'Não foi possível criar a conta de acesso.');
+      setSaveError(safeErrorMessage(error, [alunoForm.senha, professorForm.senha, professorForm.confirmarSenha]));
     } finally {
       setRetryingAccount(false);
     }
@@ -400,7 +415,16 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
                 </Field>
                 <Field label="CPF" error={errors.cpf} required><input type="text" value={professorForm.cpf} onChange={(e) => updateProfessor({ cpf: e.target.value })} placeholder="000.000.000-00" className={inputCls(errors.cpf)} /></Field>
                 <Field label="RG"><input type="text" value={professorForm.rg} onChange={(e) => updateProfessor({ rg: e.target.value })} className="input" /></Field>
-                <Field label="E-mail"><input type="email" value={professorForm.email} onChange={(e) => updateProfessor({ email: e.target.value })} className="input" /></Field>
+                <Field label="E-mail de acesso" error={errors.email} required>
+                  <input type="email" autoComplete="username" required value={professorForm.email} onChange={(e) => updateProfessor({ email: e.target.value })} className={inputCls(errors.email)} />
+                </Field>
+                <Field label="Senha" error={errors.senha} required>
+                  <input type="password" autoComplete="new-password" minLength={8} required value={professorForm.senha} onChange={(e) => updateProfessor({ senha: e.target.value })} className={inputCls(errors.senha)} />
+                </Field>
+                <Field label="Confirmar senha" error={errors.confirmarSenha} required>
+                  <input type="password" autoComplete="new-password" minLength={8} required value={professorForm.confirmarSenha} onChange={(e) => updateProfessor({ confirmarSenha: e.target.value })} className={inputCls(errors.confirmarSenha)} />
+                </Field>
+                <p className="text-xs text-slate-500 sm:col-span-2">A senha deve ter pelo menos 8 caracteres.</p>
                 <Field label="Telefone"><input type="text" value={professorForm.telefone} onChange={(e) => updateProfessor({ telefone: e.target.value })} placeholder="(85) 90000-0000" className="input" /></Field>
               </div>
             </FormSection>

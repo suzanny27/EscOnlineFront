@@ -5,7 +5,13 @@ import test from 'node:test';
 test('login submits email, password, and selected role and reports login failures', async () => {
   const source = await readFile(new URL('../src/pages/Login.jsx', import.meta.url), 'utf8');
 
-  assert.match(source, /login\(\{ email, senha, expectedRole: selectedRole \}\)/);
+  assert.match(source, /expectedRole: comoResponsavel \? 'responsavel' : selectedRole/);
+  assert.match(source, /comoResponsavel,/);
+  assert.match(source, /Sou responsável/);
+  assert.match(source, /Use o e-mail e a senha do aluno/);
+  assert.match(source, /Este aluno ainda não tem responsável vinculado/);
+  assert.match(source, /Recurso ainda indisponível no servidor/);
+  assert.match(source, /type="password"/);
   assert.match(source, /role: 'aluno'/);
   assert.match(source, /role: 'professor'/);
   assert.match(source, /role: 'responsavel'/);

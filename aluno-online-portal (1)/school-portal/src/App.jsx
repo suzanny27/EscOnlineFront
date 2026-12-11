@@ -34,7 +34,7 @@ import ResponsavelFrequencia from './pages/responsavel/Frequencia';
 import ResponsavelComunicados from './pages/responsavel/Comunicados';
 import { CadastrosProvider } from './context/CadastrosContext';
 import { getMatricula, getSession, logout } from './services/authService';
-import { Users, Star, Clock, Handshake, MessageSquareWarning, Home as HomeIcon, GraduationCap, NotebookPen, ClipboardCheck, Megaphone } from 'lucide-react';
+import { Users, Star, Clock, Handshake, MessageSquareWarning, Home as HomeIcon, GraduationCap, NotebookPen, ClipboardCheck, Megaphone, CalendarDays } from 'lucide-react';
 
 const pages = {
   inicio: { title: 'ESC Online', component: Dashboard },
@@ -59,6 +59,7 @@ const professorMenuItems = [
   { key: 'turmas', label: 'Minhas Turmas', icon: Users },
   { key: 'notas', label: 'Lançar Notas', icon: Star },
   { key: 'horario', label: 'Meu Horário', icon: Clock },
+  { key: 'calendario', label: 'Calendário Letivo', icon: CalendarDays },
   { key: 'parceiros', label: 'Parceiros', icon: Handshake },
   { key: 'criticas', label: 'Críticas ou Sugestões', icon: MessageSquareWarning },
 ];
@@ -68,6 +69,7 @@ const professorPages = {
   turmas: { title: 'Minhas Turmas', component: ProfessorTurmas },
   notas: { title: 'Lançar Notas', component: ProfessorNotas },
   horario: { title: 'Meu Horário', component: ProfessorHorario },
+  calendario: { title: 'Calendário Letivo', component: Calendario },
   parceiros: { title: 'Parceiros', component: ProfessorParceiros },
   criticas: { title: 'Críticas ou Sugestões', component: ProfessorCriticas },
 };
@@ -76,17 +78,20 @@ const gestaoMenuItems = [
   { key: 'home', label: 'Início', icon: HomeIcon },
   { key: 'cadastros', label: 'Cadastros', icon: Users },
   { key: 'turmas', label: 'Turmas', icon: GraduationCap },
+  { key: 'calendario', label: 'Calendário Letivo', icon: CalendarDays },
 ];
 
 const gestaoPages = {
   home: { title: 'Início', component: GestaoHome },
   cadastros: { title: 'Cadastros', component: GestaoCadastros },
   turmas: { title: 'Turmas', component: GestaoTurmas },
+  calendario: { title: 'Calendário Letivo', component: Calendario },
 };
 
 const responsavelMenuItems = [
   { key: 'inicio', label: 'Início', icon: HomeIcon },
   { key: 'boletim', label: 'Boletim', icon: Star },
+  { key: 'calendario', label: 'Calendário Letivo', icon: CalendarDays },
   { key: 'frequencia', label: 'Frequência', icon: ClipboardCheck },
   { key: 'comunicados', label: 'Comunicados', icon: Megaphone },
 ];
@@ -94,6 +99,7 @@ const responsavelMenuItems = [
 const responsavelPages = {
   inicio: { title: 'Início', component: ResponsavelInicio },
   boletim: { title: 'Boletim', component: ResponsavelBoletim },
+  calendario: { title: 'Calendário Letivo', component: Calendario },
   frequencia: { title: 'Frequência', component: ResponsavelFrequencia },
   comunicados: { title: 'Comunicados', component: ResponsavelComunicados },
 };
@@ -213,9 +219,12 @@ export default function App() {
 
   let matricula = String(user.perfilId ?? '');
   let identityError = '';
-  if (role === 'aluno') {
+  if (role === 'aluno' || role === 'responsavel') {
     try {
       matricula = getMatricula();
+      if (role === 'responsavel' && !matricula) {
+        identityError = 'O servidor não informou a matrícula do aluno vinculado à conta responsável.';
+      }
     } catch (error) {
       identityError = error.message || 'Não foi possível identificar a matrícula.';
     }
@@ -241,7 +250,7 @@ export default function App() {
         <main className="flex-1 p-4 md:p-8">
           {identityError
             ? <p role="alert" className="rounded-lg bg-rose-50 p-4 text-sm text-rose-700">{identityError}</p>
-            : <PageComponent matricula={matricula} onNavigate={handleNavigate} />}
+            : <PageComponent matricula={matricula} role={role} onNavigate={handleNavigate} />}
         </main>
       </div>
 

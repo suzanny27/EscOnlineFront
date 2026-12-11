@@ -3,7 +3,7 @@ import test from 'node:test';
 import api from '../src/services/api.js';
 import { listarAlunos } from '../src/services/alunos.js';
 import { buscarBoletim } from '../src/services/boletim.js';
-import { cadastrarDiretor, listarDiretores } from '../src/services/cadastros.js';
+import { cadastrarDiretor, cadastrarProfessor, listarDiretores } from '../src/services/cadastros.js';
 import { enviarAtestado, listarAtestados } from '../src/services/atestados.js';
 import { listarNotasDoAluno } from '../src/services/notas.js';
 import { authManagementApi } from '../src/services/api.js';
@@ -79,6 +79,53 @@ test('management services use backend director routes and supported fields', asy
     ]);
   } finally {
     api.get = originalGet;
+    api.post = originalPost;
+  }
+});
+
+test('professor registration sends the access email and password and maps duplicate/unavailable errors', async () => {
+  const originalPost = api.post;
+  const payload = {
+    nome: 'Professor Exemplo',
+    cpf: '12345678901',
+    email: 'professor@example.test',
+    senha: 'segredo-nao-exibir',
+    telefone: null,
+  };
+  let request;
+  api.post = async (path, body) => {
+    request = { path, body };
+    return { data: { idProfessor: 9 } };
+  };
+
+  try {
+    assert.deepEqual(await cadastrarProfessor(payload), { idProfessor: 9 });
+    assert.deepEqual(request, { path: '/professores', body: payload });
+
+    api.post = async () => {
+      const error = new Error('Conflict');
+      error.response = { status: 409 };
+      throw error;
+    };
+    await assert.rejects(cadastrarProfessor(payload), /Este e-mail já está em uso/);
+
+    api.post = async () => {
+      const error = new Error('Method not allowed');
+      error.response = { status: 405 };
+      throw error;
+    };
+    await assert.rejects(cadastrarProfessor(payload), /Recurso ainda indisponível no servidor/);
+
+    api.post = async () => {
+      const error = new Error(`Rejected ${payload.senha}`);
+      error.response = { status: 500 };
+      throw error;
+    };
+    await assert.rejects(cadastrarProfessor(payload), (error) => {
+      assert.doesNotMatch(error.message, new RegExp(payload.senha));
+      return true;
+    });
+  } finally {
     api.post = originalPost;
   }
 });

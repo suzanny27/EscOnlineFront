@@ -23,8 +23,25 @@ export function getRoleForProfile(profile) {
   return profileRoles[String(profile ?? '').trim().toUpperCase()] ?? null;
 }
 
-export async function login({ email, senha, expectedRole }) {
-  const { data } = await loginApi.post('/auth/login', { email, senha });
+function createSafeLoginError(cause) {
+  const error = new Error('Não foi possível entrar. Verifique os dados e tente novamente.');
+  if (cause.response?.status) error.response = { status: cause.response.status };
+  return error;
+}
+
+export async function login({ email, senha, expectedRole, comoResponsavel = false }) {
+  let data;
+  try {
+    const response = await loginApi.post('/auth/login', {
+      email,
+      senha,
+      ...(comoResponsavel ? { comoResponsavel: true } : {}),
+    });
+    data = response.data;
+  } catch (cause) {
+    throw createSafeLoginError(cause);
+  }
+
   if (!data?.token) {
     throw new Error('A resposta do servidor não contém um token de acesso.');
   }
@@ -50,6 +67,9 @@ export async function login({ email, senha, expectedRole }) {
 
   if (data.perfilId !== undefined && data.perfilId !== null && data.perfilId !== '') {
     user.perfilId = data.perfilId;
+  }
+  if (data.alunoMatricula !== undefined && data.alunoMatricula !== null && data.alunoMatricula !== '') {
+    user.alunoMatricula = data.alunoMatricula;
   }
 
   saveAuthSession(user);
@@ -79,6 +99,9 @@ export function getSession() {
 
 export function getMatricula() {
   const session = getSession();
+  if (session?.role === 'responsavel') {
+    return String(session.alunoMatricula ?? '').trim();
+  }
   const perfilId = session?.role === 'aluno' ? session.perfilId : null;
   const configuredMatricula = import.meta.env?.VITE_TEST_MATRICULA
     ?? globalThis.process?.env?.VITE_TEST_MATRICULA;

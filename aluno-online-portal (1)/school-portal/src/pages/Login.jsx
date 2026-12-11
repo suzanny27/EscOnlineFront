@@ -13,9 +13,12 @@ export default function Login({ onLogin, initialError = '' }) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [selectedRole, setSelectedRole] = useState('');
+  const [comoResponsavel, setComoResponsavel] = useState(false);
   const [error, setError] = useState(initialError);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const selectedRoleDetails = loginRoles.find(({ role }) => role === selectedRole);
+  const responsibleRoleDetails = loginRoles.find(({ role }) => role === 'responsavel');
+  const activeRoleDetails = comoResponsavel ? responsibleRoleDetails : selectedRoleDetails;
 
   useEffect(() => {
     setError(initialError);
@@ -24,22 +27,31 @@ export default function Login({ onLogin, initialError = '' }) {
   async function handleSubmit(event) {
     event.preventDefault();
     setError('');
-    if (!selectedRole) {
+    if (!comoResponsavel && !selectedRole) {
       setError('Selecione seu perfil para continuar.');
       return;
     }
     setIsSubmitting(true);
 
     try {
-      const user = await login({ email, senha, expectedRole: selectedRole });
+      const user = await login({
+        email,
+        senha,
+        expectedRole: comoResponsavel ? 'responsavel' : selectedRole,
+        comoResponsavel,
+      });
       onLogin(user);
     } catch (loginError) {
       const status = loginError.response?.status;
       const message = (status === 401
         ? 'E-mail ou senha inválidos.'
         : status === 403
-          ? 'Sem permissão para acessar este recurso'
-          : loginError.message)
+          ? comoResponsavel
+            ? 'Este aluno ainda não tem responsável vinculado'
+            : 'Sem permissão para acessar este recurso'
+          : [404, 405].includes(status)
+            ? 'Recurso ainda indisponível no servidor'
+            : loginError.message)
         || 'Não foi possível entrar.';
       setError(message);
     } finally {
@@ -75,7 +87,7 @@ export default function Login({ onLogin, initialError = '' }) {
               <legend className="mb-2 block text-xs font-semibold text-slate-500">Acessar como</legend>
               <div className="grid grid-cols-2 gap-2">
                 {loginRoles.map(({ role, label, detail, icon: Icon, color }) => {
-                  const selected = selectedRole === role;
+                  const selected = comoResponsavel ? role === 'responsavel' : selectedRole === role;
                   return (
                     <button
                       key={role}
@@ -83,6 +95,7 @@ export default function Login({ onLogin, initialError = '' }) {
                       aria-pressed={selected}
                       onClick={() => {
                         setSelectedRole(role);
+                        setComoResponsavel(role === 'responsavel');
                         setError('');
                       }}
                       disabled={isSubmitting}
@@ -104,15 +117,34 @@ export default function Login({ onLogin, initialError = '' }) {
               </div>
             </fieldset>
 
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-600">
+              <input
+                type="checkbox"
+                checked={comoResponsavel}
+                onChange={(event) => {
+                  setComoResponsavel(event.target.checked);
+                  if (event.target.checked) setSelectedRole('responsavel');
+                  else if (selectedRole === 'responsavel') setSelectedRole('');
+                  setError('');
+                }}
+                disabled={isSubmitting}
+                className="h-4 w-4 rounded border-slate-300 text-brand-700 focus:ring-brand-700"
+              />
+              Sou responsável
+            </label>
+            {comoResponsavel && (
+              <p className="-mt-2 text-xs text-slate-500">Use o e-mail e a senha do aluno</p>
+            )}
+
             {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
-            {selectedRoleDetails && (
+            {activeRoleDetails && (
               <section aria-labelledby="selected-role-title" className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <div>
                   <h2 id="selected-role-title" className="text-sm font-bold text-slate-800">
-                    Entrar como {selectedRoleDetails.label}
+                    Entrar como {activeRoleDetails.label}
                   </h2>
-                  <p className="mt-1 text-xs text-slate-500">Informe as credenciais cadastradas para este perfil.</p>
+                  {!comoResponsavel && <p className="mt-1 text-xs text-slate-500">Informe as credenciais cadastradas para este perfil.</p>}
                 </div>
 
                 <div>
@@ -152,7 +184,7 @@ export default function Login({ onLogin, initialError = '' }) {
                   disabled={isSubmitting}
                   className="w-full rounded-lg bg-brand-900 py-2.5 font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-wait disabled:opacity-60"
                 >
-                  {isSubmitting ? 'Conectando...' : `Entrar como ${selectedRoleDetails.label}`}
+                  {isSubmitting ? 'Conectando...' : `Entrar como ${activeRoleDetails.label}`}
                 </button>
               </section>
             )}
