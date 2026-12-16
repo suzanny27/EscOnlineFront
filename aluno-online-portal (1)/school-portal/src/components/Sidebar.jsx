@@ -29,6 +29,7 @@ export const menuItems = [
   { key: 'boletim', label: 'Boletim', icon: Star },
   { key: 'atividades', label: 'Atividades', icon: ListChecks },
   { key: 'frequencia', label: 'Frequência', icon: ClipboardCheck },
+  { key: 'atestados', label: 'Atestados', icon: FileText },
   { key: 'material', label: 'Material Didático', icon: BookOpen },
   { key: 'avaliacoes', label: 'Avaliações Online', icon: FileEdit },
   { key: 'ficha', label: 'Ficha Biográfica', icon: FileText },

@@ -15,6 +15,9 @@ function todayKey() {
 }
 
 function errorText(cause) {
+  if ([404, 405].includes(cause.response?.status)) {
+    return 'Recurso ainda indisponível no servidor';
+  }
   return cause.response?.data?.message || cause.message || 'Não foi possível carregar os atestados.';
 }
 

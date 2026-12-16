@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import api from '../src/services/api.js';
-import { listarAlunos } from '../src/services/alunos.js';
+import { buscarAluno, listarAlunos } from '../src/services/alunos.js';
 import { buscarBoletim } from '../src/services/boletim.js';
 import {
   cadastrarDiretor,
@@ -10,11 +10,11 @@ import {
   listarDiretores,
 } from '../src/services/cadastros.js';
 import { enviarAtestado, excluirAtestado, listarAtestados } from '../src/services/atestados.js';
-import { listarNotasDoAluno } from '../src/services/notas.js';
+import { listarNotasDoAluno, resumirNotasPorDisciplina } from '../src/services/notas.js';
 import { authManagementApi } from '../src/services/api.js';
 import { cadastrarUsuario } from '../src/services/usuarios.js';
 import { buscarFrequencia, lancarFrequencia } from '../src/services/Faltasservice.js';
-import { listarTurmasProfessor } from '../src/services/professores.js';
+import { buscarProfessor, listarTurmasProfessor } from '../src/services/professores.js';
 
 test('student services use the requested boletim and notas routes', async () => {
   const originalGet = api.get;
@@ -35,6 +35,43 @@ test('student services use the requested boletim and notas routes', async () => 
   } finally {
     api.get = originalGet;
   }
+});
+
+test('individual student and teacher profiles use their own API routes', async () => {
+  const originalGet = api.get;
+  const requests = [];
+  api.get = async (path) => {
+    requests.push(path);
+    return { data: { nome: 'Perfil' } };
+  };
+
+  try {
+    assert.deepEqual(await buscarAluno(123), { nome: 'Perfil' });
+    assert.deepEqual(await buscarProfessor(45), { nome: 'Perfil' });
+    assert.deepEqual(requests, ['/alunos/123', '/professores/45']);
+  } finally {
+    api.get = originalGet;
+  }
+});
+
+test('grades are grouped by subject and term, with averages based only on existing values', () => {
+  const resumo = resumirNotasPorDisciplina([
+    { disciplina: { idDisciplina: 1, nome: 'Matemática' }, bimestre: 1, valor: 6 },
+    { disciplina: { idDisciplina: 1, nome: 'Matemática' }, bimestre: 1, valor: 8 },
+    { disciplina: { idDisciplina: 1, nome: 'Matemática' }, bimestre: 3, valor: 9 },
+    { disciplina: { idDisciplina: 2, nome: 'Português' }, bimestre: 4, valor: 10 },
+    { disciplina: { idDisciplina: 3, nome: 'Ciências' }, bimestre: 2, valor: '' },
+    { disciplina: { idDisciplina: 3, nome: 'Ciências' }, bimestre: 5, valor: 10 },
+  ]);
+
+  assert.deepEqual(resumo.disciplinas.map(({ nome, bimestres }) => ({ nome, bimestres })), [
+    { nome: 'Matemática', bimestres: [7, null, 9, null] },
+    { nome: 'Português', bimestres: [null, null, null, 10] },
+  ]);
+  assert.equal(resumo.disciplinas[0].media, 23 / 3);
+  assert.equal(resumo.disciplinas[1].media, 10);
+  assert.equal(resumo.mediaGeral, 8.25);
+  assert.deepEqual(resumirNotasPorDisciplina([]), { disciplinas: [], mediaGeral: null });
 });
 
 test('paginated cadastro services read every content page', async () => {

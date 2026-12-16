@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Card from '../components/Card';
 import EmptyState from '../components/EmptyState';
-import { listarAlunos } from '../services/schoolApi';
+import { buscarAluno } from '../services/alunos.js';
 
 export default function StudentInfo({ matricula }) {
   const [student, setStudent] = useState(null);
@@ -14,23 +14,27 @@ export default function StudentInfo({ matricula }) {
     setLoading(true);
     setError('');
 
-    if (!matricula || !Number.isInteger(Number(matricula))) {
+    if (!/^\d+$/.test(String(matricula ?? ''))) {
       setLoading(false);
       setError('Informe uma matrícula válida.');
       return undefined;
     }
 
-    listarAlunos()
-      .then((alunos) => {
+    buscarAluno(matricula)
+      .then((aluno) => {
         if (!active) return;
-        const aluno = alunos.find((item) => String(item.matricula) === String(matricula));
         setStudent(aluno ?? null);
-        setError(aluno ? '' : 'Aluno não encontrado na lista retornada pelo backend.');
+        setError(aluno ? '' : 'Aluno não encontrado.');
       })
       .catch((cause) => {
         if (active) {
           setStudent(null);
-          setError(cause.response?.data?.message || cause.message || 'Não foi possível carregar os dados do aluno.');
+          const status = cause.response?.status;
+          setError(
+            [404, 405].includes(status)
+              ? 'Recurso ainda indisponível no servidor'
+              : cause.response?.data?.message || cause.message || 'Não foi possível carregar os dados do aluno.',
+          );
         }
       })
       .finally(() => {
@@ -65,6 +69,7 @@ export default function StudentInfo({ matricula }) {
             </div>
           </div>
 
+          <FieldRow label="CPF" value={student.cpf} />
           <FieldRow label="E-mail" value={student.email} />
           <FieldRow label="Turma" value={student.turma ? `${student.turma.anoSerie} · ${student.turma.nome}` : ''} />
         </Card>

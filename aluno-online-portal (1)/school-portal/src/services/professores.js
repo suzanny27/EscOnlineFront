@@ -1,5 +1,10 @@
 import api from './api.js';
 
+export async function buscarProfessor(id) {
+  const { data } = await api.get(`/professores/${id}`);
+  return data;
+}
+
 export async function listarTurmasProfessor(id) {
   let data;
   try {

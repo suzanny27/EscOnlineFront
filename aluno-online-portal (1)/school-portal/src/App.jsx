@@ -6,6 +6,7 @@ import Button from './components/Button';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import StudentInfo from './pages/StudentInfo';
+import DadosPessoais from './pages/DadosPessoais';
 import MinhaTurma from './pages/MinhaTurma';
 import Horario from './pages/Horario';
 import Calendario from './pages/Calendario';
@@ -14,6 +15,7 @@ import Atividades from './pages/Atividades';
 import Frequencia from './pages/Frequencia';
 import MaterialDidatico from './pages/MaterialDidatico';
 import Avaliacoes from './pages/Avaliacoes';
+import Atestados from './pages/Atestados';
 import FichaBiografica from './pages/FichaBiografica';
 import Partners from './pages/Partners';
 import Noticias from './pages/Noticias';
@@ -34,7 +36,7 @@ import ResponsavelFrequencia from './pages/responsavel/Frequencia';
 import ResponsavelComunicados from './pages/responsavel/Comunicados';
 import { CadastrosProvider } from './context/CadastrosContext';
 import { getMatricula, getSession, logout } from './services/authService';
-import { Users, Star, Clock, Handshake, MessageSquareWarning, Home as HomeIcon, GraduationCap, NotebookPen, ClipboardCheck, Megaphone, CalendarDays } from 'lucide-react';
+import { Users, UserRound, Star, Clock, Handshake, MessageSquareWarning, Home as HomeIcon, GraduationCap, NotebookPen, ClipboardCheck, FileText, Megaphone, CalendarDays } from 'lucide-react';
 
 const pages = {
   inicio: { title: 'ESC Online', component: Dashboard },
@@ -43,6 +45,7 @@ const pages = {
   horario: { title: 'Horários', component: Horario },
   calendario: { title: 'Calendário Letivo', component: Calendario },
   boletim: { title: 'Boletim', component: Boletim },
+  atestados: { title: 'Atestados', component: Atestados },
   atividades: { title: 'Atividades', component: Atividades },
   frequencia: { title: 'Frequência', component: Frequencia },
   material: { title: 'Material Didático', component: MaterialDidatico },
@@ -55,9 +58,11 @@ const pages = {
 };
 
 const professorMenuItems = [
+  { key: 'dados-pessoais', label: 'Dados pessoais', icon: UserRound },
   { key: 'diario', label: 'Diário', icon: NotebookPen },
   { key: 'turmas', label: 'Minhas Turmas', icon: Users },
   { key: 'notas', label: 'Lançar Notas', icon: Star },
+  { key: 'atestados', label: 'Atestados', icon: FileText },
   { key: 'horario', label: 'Meu Horário', icon: Clock },
   { key: 'calendario', label: 'Calendário Letivo', icon: CalendarDays },
   { key: 'parceiros', label: 'Parceiros', icon: Handshake },
@@ -65,9 +70,11 @@ const professorMenuItems = [
 ];
 
 const professorPages = {
+  'dados-pessoais': { title: 'Dados pessoais', component: DadosPessoais },
   diario: { title: 'Diário', component: ProfessorDiario },
   turmas: { title: 'Minhas Turmas', component: ProfessorTurmas },
   notas: { title: 'Lançar Notas', component: ProfessorNotas },
+  atestados: { title: 'Atestados', component: Atestados },
   horario: { title: 'Meu Horário', component: ProfessorHorario },
   calendario: { title: 'Calendário Letivo', component: Calendario },
   parceiros: { title: 'Parceiros', component: ProfessorParceiros },
@@ -76,6 +83,7 @@ const professorPages = {
 
 const gestaoMenuItems = [
   { key: 'home', label: 'Início', icon: HomeIcon },
+  { key: 'dados-pessoais', label: 'Dados pessoais', icon: UserRound },
   { key: 'cadastros', label: 'Cadastros', icon: Users },
   { key: 'turmas', label: 'Turmas', icon: GraduationCap },
   { key: 'calendario', label: 'Calendário Letivo', icon: CalendarDays },
@@ -83,6 +91,7 @@ const gestaoMenuItems = [
 
 const gestaoPages = {
   home: { title: 'Início', component: GestaoHome },
+  'dados-pessoais': { title: 'Dados pessoais', component: DadosPessoais },
   cadastros: { title: 'Cadastros', component: GestaoCadastros },
   turmas: { title: 'Turmas', component: GestaoTurmas },
   calendario: { title: 'Calendário Letivo', component: Calendario },
@@ -90,6 +99,7 @@ const gestaoPages = {
 
 const responsavelMenuItems = [
   { key: 'inicio', label: 'Início', icon: HomeIcon },
+  { key: 'dados-pessoais', label: 'Dados pessoais', icon: UserRound },
   { key: 'boletim', label: 'Boletim', icon: Star },
   { key: 'calendario', label: 'Calendário Letivo', icon: CalendarDays },
   { key: 'frequencia', label: 'Frequência', icon: ClipboardCheck },
@@ -98,6 +108,7 @@ const responsavelMenuItems = [
 
 const responsavelPages = {
   inicio: { title: 'Início', component: ResponsavelInicio },
+  'dados-pessoais': { title: 'Dados pessoais', component: DadosPessoais },
   boletim: { title: 'Boletim', component: ResponsavelBoletim },
   calendario: { title: 'Calendário Letivo', component: Calendario },
   frequencia: { title: 'Frequência', component: ResponsavelFrequencia },
@@ -247,7 +258,7 @@ export default function App() {
         <main className="flex-1 p-4 md:p-8">
           {identityError
             ? <p role="alert" className="rounded-lg bg-rose-50 p-4 text-sm text-rose-700">{identityError}</p>
-            : <PageComponent matricula={matricula} role={role} onNavigate={handleNavigate} />}
+            : <PageComponent matricula={matricula} role={role} user={user} onNavigate={handleNavigate} />}
         </main>
       </div>
 
