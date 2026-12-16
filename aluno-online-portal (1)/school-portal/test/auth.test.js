@@ -118,6 +118,7 @@ test('responsible login sends its own credentials and stores the returned profil
     assert.deepEqual(JSON.parse(request.options.body), {
       email: 'aluno@example.test',
       senha: 'senha-secreta',
+      comoResponsavel: true,
     });
     assert.equal(user.role, 'responsavel');
     assert.equal(user.alunoMatricula, 12345);
@@ -129,6 +130,72 @@ test('responsible login sends its own credentials and stores the returned profil
     globalThis.fetch = previousFetch;
     if (previousUrl === undefined) delete process.env.VITE_API_URL;
     else process.env.VITE_API_URL = previousUrl;
+    restoreStorage();
+  }
+});
+
+test('login maps timeouts, connection failures, and server errors to safe messages', async () => {
+  const previousFetch = globalThis.fetch;
+  const previousSetTimeout = globalThis.setTimeout;
+  const restoreStorage = installStorage(new Map());
+  const responses = [
+    new Response(JSON.stringify({ message: 'Internal Server Error: private detail' }), { status: 500 }),
+    new Response(JSON.stringify({ message: 'Unauthorized' }), { status: 401 }),
+  ];
+  let loginTimeout;
+
+  globalThis.fetch = async () => {
+    const response = responses.shift();
+    return response;
+  };
+
+  try {
+    await assert.rejects(
+      login({ email: 'user@example.test', senha: 'secret' }),
+      /Ocorreu um problema no servidor/,
+    );
+    await assert.rejects(
+      login({ email: 'user@example.test', senha: 'secret' }),
+      /E-mail ou senha inválidos/,
+    );
+
+    globalThis.setTimeout = (callback, delay, ...args) => {
+      if (delay === 90_000) {
+        loginTimeout = delay;
+        return previousSetTimeout(callback, 0, ...args);
+      }
+      return previousSetTimeout(callback, delay, ...args);
+    };
+    globalThis.fetch = async (_url, { signal }) => new Promise((_resolve, reject) => {
+      const rejectAsAborted = () => {
+        const error = new Error('Request aborted');
+        error.name = 'AbortError';
+        reject(error);
+      };
+      if (signal.aborted) rejectAsAborted();
+      else signal.addEventListener('abort', rejectAsAborted, { once: true });
+    });
+    await assert.rejects(
+      login({ email: 'user@example.test', senha: 'secret' }),
+      /O servidor demorou para responder/,
+    );
+    assert.equal(loginTimeout, 90_000);
+
+    globalThis.setTimeout = previousSetTimeout;
+    globalThis.fetch = async () => {
+      throw new TypeError('Network failure');
+    };
+    await assert.rejects(
+      login({ email: 'user@example.test', senha: 'secret' }),
+      (error) => {
+        assert.match(error.message, /Não foi possível conectar ao servidor/);
+        assert.doesNotMatch(error.message, /Network failure/);
+        return true;
+      },
+    );
+  } finally {
+    globalThis.fetch = previousFetch;
+    globalThis.setTimeout = previousSetTimeout;
     restoreStorage();
   }
 });

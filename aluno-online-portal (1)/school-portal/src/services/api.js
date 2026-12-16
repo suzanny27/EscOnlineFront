@@ -2,6 +2,7 @@ import { clearAuthSession, readAuthSession } from './authSession.js';
 
 const API_PREFIX = '/api';
 const DEFAULT_API_URL = 'https://aluno-online-1.onrender.com';
+const LOGIN_TIMEOUT_MS = 90_000;
 
 function getBaseUrl() {
   const configuredUrl = import.meta.env?.VITE_API_URL
@@ -126,6 +127,7 @@ async function execute(
       ? 'O servidor demorou para responder. Verifique a conexão e tente novamente.'
       : 'Não foi possível conectar à API. Verifique a disponibilidade do backend e a configuração de CORS.');
     error.cause = cause;
+    error.code = controller.signal.aborted ? 'ETIMEDOUT' : 'ENETWORK';
     throw error;
   } finally {
     if (timeoutId) clearTimeout(timeoutId);
@@ -193,7 +195,7 @@ function createClient(options) {
 
 const api = createClient({ prefixApi: true, includeAuthorization: true });
 
-export const loginApi = createClient({ prefixApi: false, includeAuthorization: false, timeoutMs: 15000 });
+export const loginApi = createClient({ prefixApi: false, includeAuthorization: false, timeoutMs: LOGIN_TIMEOUT_MS });
 export const authManagementApi = createClient({ prefixApi: false, includeAuthorization: true });
 
 export async function listAllPages(path, { size = 100 } = {}) {

@@ -17,15 +17,26 @@ export function getRoleForProfile(profile) {
 }
 
 function createSafeLoginError(cause) {
-  const error = new Error('Não foi possível entrar. Verifique os dados e tente novamente.');
+  const status = cause.response?.status;
+  const message = status === 401
+    ? 'E-mail ou senha inválidos.'
+    : status >= 500
+      ? 'Ocorreu um problema no servidor. Tente novamente mais tarde.'
+      : cause.code === 'ETIMEDOUT'
+        ? 'O servidor demorou para responder. Tente novamente.'
+        : cause.code === 'ENETWORK'
+          ? 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.'
+          : 'Não foi possível entrar. Verifique os dados e tente novamente.';
+  const error = new Error(message);
   if (cause.response?.status) error.response = { status: cause.response.status };
   return error;
 }
 
-export async function login({ email, senha }) {
+export async function login({ email, senha, comoResponsavel = false }) {
   let data;
   try {
-    const response = await loginApi.post('/auth/login', { email, senha });
+    const credentials = comoResponsavel ? { email, senha, comoResponsavel: true } : { email, senha };
+    const response = await loginApi.post('/auth/login', credentials);
     data = response.data;
   } catch (cause) {
     throw createSafeLoginError(cause);

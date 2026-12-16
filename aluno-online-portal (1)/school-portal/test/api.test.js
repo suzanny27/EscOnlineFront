@@ -152,7 +152,11 @@ test('API client reports a timeout instead of waiting indefinitely', async () =>
   try {
     await assert.rejects(
       loginApi.post('/auth/login', { email: 'user@example.test', senha: 'secret' }, { timeoutMs: 5 }),
-      /O servidor demorou para responder/,
+      (error) => {
+        assert.match(error.message, /O servidor demorou para responder/);
+        assert.equal(error.code, 'ETIMEDOUT');
+        return true;
+      },
     );
   } finally {
     globalThis.fetch = originalFetch;

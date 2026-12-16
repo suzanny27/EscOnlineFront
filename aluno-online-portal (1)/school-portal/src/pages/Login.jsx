@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BriefcaseBusiness, GraduationCap, UserRound, UsersRound } from 'lucide-react';
 import { login } from '../services/authService';
 
@@ -16,6 +16,7 @@ export default function Login({ onLogin, initialError = '' }) {
   const [comoResponsavel, setComoResponsavel] = useState(false);
   const [error, setError] = useState(initialError);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLock = useRef(false);
   const selectedRoleDetails = loginRoles.find(({ role }) => role === selectedRole);
   const responsibleRoleDetails = loginRoles.find(({ role }) => role === 'responsavel');
   const activeRoleDetails = comoResponsavel ? responsibleRoleDetails : selectedRoleDetails;
@@ -31,12 +32,15 @@ export default function Login({ onLogin, initialError = '' }) {
       setError('Selecione seu perfil para continuar.');
       return;
     }
+    if (submitLock.current) return;
+    submitLock.current = true;
     setIsSubmitting(true);
 
     try {
       const user = await login({
         email,
         senha,
+        comoResponsavel,
       });
       onLogin(user);
     } catch (loginError) {
@@ -53,6 +57,7 @@ export default function Login({ onLogin, initialError = '' }) {
         || 'Não foi possível entrar.';
       setError(message);
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   }

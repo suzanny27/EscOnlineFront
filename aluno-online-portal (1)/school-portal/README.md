@@ -22,23 +22,27 @@ npm run preview
 
 ## API e autenticação
 
-O cliente Axios usa `VITE_API_URL` como origem da API. Por padrão, usa
-`https://aluno-online-1.onrender.com`. Se configurar a variável, informe apenas
-a origem, sem `/api` ou barra final, por exemplo:
+O cliente HTTP baseado em `fetch` usa `VITE_API_URL` como origem da API. Por
+padrão, usa `https://aluno-online-1.onrender.com`. Se configurar a variável,
+informe apenas a origem, sem `/api` ou barra final, por exemplo:
 
 ```env
 VITE_API_URL=https://aluno-online-1.onrender.com
 ```
 
-No Vercel, configure `VITE_API_URL` em **Settings > Environment Variables**
-para os ambientes **Production**, **Preview** e **Development** e faça um novo
-deploy para aplicar o valor. Não inclua credenciais ou segredos em variáveis
-`VITE_*`, pois são incorporados ao bundle.
+Na Vercel, `VITE_API_URL` é opcional enquanto o valor padrão estiver correto.
+Se configurar ou corrigir a variável em **Settings > Environment Variables**,
+use a origem acima nos ambientes necessários e faça um novo deploy para aplicar
+o valor. O `.env` local não configura a Vercel. Não inclua credenciais ou
+segredos em variáveis `VITE_*`, pois são incorporados ao bundle.
 
-O login envia `email` e `senha` para `POST /auth/login`; essa rota não recebe o
+O login envia `email` e `senha` para `POST /auth/login`; ao marcar "Sou
+responsável", também envia `comoResponsavel: true`. Essa rota não recebe o
 prefixo `/api`. A resposta contém `token`, `tipo`, `id`, `nome`, `email` e
-`perfil`. O token é mantido em `sessionStorage` durante a sessão do navegador
-e enviado como `Authorization: Bearer ...` nas chamadas protegidas.
+`perfil`. O token é mantido em `localStorage` e enviado como
+`Authorization: Bearer ...` nas chamadas protegidas. O login aguarda até 90
+segundos para acomodar a inicialização do backend e apresenta mensagens
+distintas para timeout, conexão, credenciais inválidas e erro do servidor.
 
 As demais rotas mantêm o prefixo `/api/...`, por exemplo `GET /api/alunos`.
 O backend valida o JWT e continua protegendo as chamadas sem token.
