@@ -56,7 +56,7 @@ test('login sends credentials, checks selected role, stores the full session, an
   };
 
   try {
-    const user = await login({ email: 'admin@escola.com', senha: 'senha-segura', expectedRole: 'gestao' });
+    const user = await login({ email: 'admin@escola.com', senha: 'senha-segura' });
 
     assert.equal(requests[0].url, 'https://api.example.test/auth/login');
     assert.deepEqual(JSON.parse(requests[0].options.body), {
@@ -82,7 +82,7 @@ test('login sends credentials, checks selected role, stores the full session, an
   }
 });
 
-test('responsible login sends its flag and stores the linked student matricula', async () => {
+test('responsible login sends its own credentials and stores the returned profile and linked matricula', async () => {
   const previousFetch = globalThis.fetch;
   const previousUrl = process.env.VITE_API_URL;
   const storedValues = new Map();
@@ -111,7 +111,6 @@ test('responsible login sends its flag and stores the linked student matricula',
     const user = await login({
       email: 'aluno@example.test',
       senha: 'senha-secreta',
-      expectedRole: 'responsavel',
       comoResponsavel: true,
     });
 
@@ -119,7 +118,6 @@ test('responsible login sends its flag and stores the linked student matricula',
     assert.deepEqual(JSON.parse(request.options.body), {
       email: 'aluno@example.test',
       senha: 'senha-secreta',
-      comoResponsavel: true,
     });
     assert.equal(user.role, 'responsavel');
     assert.equal(user.alunoMatricula, 12345);
@@ -127,6 +125,52 @@ test('responsible login sends its flag and stores the linked student matricula',
     const savedSession = JSON.parse(storedValues.get('authSession'));
     assert.equal(savedSession.alunoMatricula, 12345);
     assert.equal(Object.hasOwn(savedSession, 'senha'), false);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousUrl === undefined) delete process.env.VITE_API_URL;
+    else process.env.VITE_API_URL = previousUrl;
+    restoreStorage();
+  }
+});
+
+test('professor login routes using the returned profile and stores the token for API calls', async () => {
+  const previousFetch = globalThis.fetch;
+  const previousUrl = process.env.VITE_API_URL;
+  const storedValues = new Map();
+  const restoreStorage = installStorage(storedValues);
+  const requests = [];
+
+  process.env.VITE_API_URL = 'https://api.example.test';
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, options });
+    return new Response(JSON.stringify(requests.length === 1
+      ? {
+        token: 'professor-token',
+        tipo: 'Bearer',
+        id: 21,
+        nome: 'Professor',
+        email: 'professor@example.test',
+        perfil: 'PROFESSOR',
+        perfilId: 7,
+      }
+      : []), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+
+  try {
+    const user = await login({
+      email: 'professor@example.test',
+      senha: 'senha-segura',
+    });
+    assert.deepEqual(JSON.parse(requests[0].options.body), {
+      email: 'professor@example.test',
+      senha: 'senha-segura',
+    });
+    assert.equal(user.role, 'professor');
+    await api.get('/professores/7/turmas');
+    assert.equal(requests[1].options.headers.get('Authorization'), 'Bearer professor-token');
   } finally {
     globalThis.fetch = previousFetch;
     if (previousUrl === undefined) delete process.env.VITE_API_URL;
@@ -161,7 +205,7 @@ test('login errors never expose the submitted password', async () => {
   }
 });
 
-test('login does not save a session when selected role differs from backend profile', async () => {
+test('login uses the backend profile even when it differs from the selected profile', async () => {
   const previousFetch = globalThis.fetch;
   const previousUrl = process.env.VITE_API_URL;
   const storedValues = new Map();
@@ -179,11 +223,9 @@ test('login does not save a session when selected role differs from backend prof
   });
 
   try {
-    await assert.rejects(
-      login({ email: 'student@example.test', senha: 'senha', expectedRole: 'professor' }),
-      /Esta conta pertence ao perfil Aluno/,
-    );
-    assert.equal(storedValues.has('authSession'), false);
+    const user = await login({ email: 'student@example.test', senha: 'senha' });
+    assert.equal(user.role, 'aluno');
+    assert.equal(JSON.parse(storedValues.get('authSession')).perfil, 'ALUNO');
   } finally {
     globalThis.fetch = previousFetch;
     if (previousUrl === undefined) delete process.env.VITE_API_URL;

@@ -12,13 +12,6 @@ const profileRoles = {
   RESPONSAVEL: 'responsavel',
 };
 
-const roleLabels = {
-  aluno: 'Aluno',
-  professor: 'Professor',
-  responsavel: 'Responsável',
-  gestao: 'Gestão escolar',
-};
-
 export function getRoleForProfile(profile) {
   return profileRoles[String(profile ?? '').trim().toUpperCase()] ?? null;
 }
@@ -29,14 +22,10 @@ function createSafeLoginError(cause) {
   return error;
 }
 
-export async function login({ email, senha, expectedRole, comoResponsavel = false }) {
+export async function login({ email, senha }) {
   let data;
   try {
-    const response = await loginApi.post('/auth/login', {
-      email,
-      senha,
-      ...(comoResponsavel ? { comoResponsavel: true } : {}),
-    });
+    const response = await loginApi.post('/auth/login', { email, senha });
     data = response.data;
   } catch (cause) {
     throw createSafeLoginError(cause);
@@ -51,10 +40,6 @@ export async function login({ email, senha, expectedRole, comoResponsavel = fals
   if (!role) {
     throw new Error('O perfil retornado pelo servidor não é reconhecido.');
   }
-  if (expectedRole && role !== expectedRole) {
-    throw new Error(`Esta conta pertence ao perfil ${roleLabels[role]}. Selecione esse perfil para entrar.`);
-  }
-
   const user = {
     token: data.token,
     tipo: data.tipo ?? null,

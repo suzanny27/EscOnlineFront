@@ -18,12 +18,13 @@ export default function FrequenciaAluno({ matricula }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const mes = monthKey(visibleMonth);
+  const matriculaValida = /^\d+$/.test(String(matricula ?? ''));
 
   useEffect(() => {
     let active = true;
-    if (!/^\d+$/.test(String(matricula ?? ''))) {
+    if (!matriculaValida) {
       setAttendance([]);
-      setError('Não foi possível identificar a matrícula do aluno.');
+      setError('O servidor não informou a matrícula do aluno vinculado a esta conta.');
       setLoading(false);
       return () => { active = false; };
     }
@@ -44,7 +45,7 @@ export default function FrequenciaAluno({ matricula }) {
       });
 
     return () => { active = false; };
-  }, [matricula, mes]);
+  }, [matricula, matriculaValida, mes]);
 
   function navigateMonth(offset) {
     setVisibleMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1));

@@ -3,7 +3,12 @@ import test from 'node:test';
 import api from '../src/services/api.js';
 import { listarAlunos } from '../src/services/alunos.js';
 import { buscarBoletim } from '../src/services/boletim.js';
-import { cadastrarDiretor, cadastrarProfessor, listarDiretores } from '../src/services/cadastros.js';
+import {
+  cadastrarDiretor,
+  cadastrarProfessor,
+  cadastrarResponsavel,
+  listarDiretores,
+} from '../src/services/cadastros.js';
 import { enviarAtestado, excluirAtestado, listarAtestados } from '../src/services/atestados.js';
 import { listarNotasDoAluno } from '../src/services/notas.js';
 import { authManagementApi } from '../src/services/api.js';
@@ -127,6 +132,36 @@ test('professor registration sends the access email and password and maps duplic
       assert.doesNotMatch(error.message, new RegExp(payload.senha));
       return true;
     });
+  } finally {
+    api.post = originalPost;
+  }
+});
+
+test('responsible registration sends the login email and password to the school profile endpoint', async () => {
+  const originalPost = api.post;
+  const payload = {
+    nome: 'Responsável Exemplo',
+    cpf: '12345678901',
+    email: 'responsavel@example.test',
+    senha: 'senha-segura-123',
+    telefone: null,
+  };
+  let request;
+  api.post = async (path, body) => {
+    request = { path, body };
+    return { data: { idResponsavel: 12 } };
+  };
+
+  try {
+    assert.deepEqual(await cadastrarResponsavel(payload), { idResponsavel: 12 });
+    assert.deepEqual(request, { path: '/responsaveis', body: payload });
+
+    api.post = async () => {
+      const error = new Error('Conflict');
+      error.response = { status: 409, data: { message: 'E-mail duplicado' } };
+      throw error;
+    };
+    await assert.rejects(cadastrarResponsavel(payload), /Este e-mail já está em uso/);
   } finally {
     api.post = originalPost;
   }

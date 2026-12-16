@@ -222,9 +222,6 @@ export default function App() {
   if (role === 'aluno' || role === 'responsavel') {
     try {
       matricula = getMatricula();
-      if (role === 'responsavel' && !matricula) {
-        identityError = 'O servidor não informou a matrícula do aluno vinculado à conta responsável.';
-      }
     } catch (error) {
       identityError = error.message || 'Não foi possível identificar a matrícula.';
     }

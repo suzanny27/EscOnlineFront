@@ -37,8 +37,6 @@ export default function Login({ onLogin, initialError = '' }) {
       const user = await login({
         email,
         senha,
-        expectedRole: comoResponsavel ? 'responsavel' : selectedRole,
-        comoResponsavel,
       });
       onLogin(user);
     } catch (loginError) {
@@ -133,7 +131,7 @@ export default function Login({ onLogin, initialError = '' }) {
               Sou responsável
             </label>
             {comoResponsavel && (
-              <p className="-mt-2 text-xs text-slate-500">Use o e-mail e a senha do aluno</p>
+              <p className="-mt-2 text-xs text-slate-500">Use seu e-mail e a senha cadastrados pela Gestão Escolar</p>
             )}
 
             {error && <p role="alert" className="text-sm text-red-600">{error}</p>}

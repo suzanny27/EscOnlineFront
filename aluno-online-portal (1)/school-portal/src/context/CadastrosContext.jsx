@@ -233,7 +233,8 @@ export function CadastrosProvider({ children }) {
     const salvo = await cadastrarResponsavel({
       nome: dados.nomeCompleto.trim(),
       cpf: dados.cpf.replace(/\D/g, '') || null,
-      email: dados.email || null,
+      email: dados.email.trim().toLowerCase(),
+      senha: dados.senha,
       telefone: dados.telefone || null,
     });
     try {
@@ -244,7 +245,9 @@ export function CadastrosProvider({ children }) {
       });
     } catch (erro) {
       await refresh();
-      throw new Error(`Responsável cadastrado, mas o vínculo com o aluno falhou: ${erro.response?.data?.message || erro.message}`);
+      const error = new Error(`Responsável cadastrado, mas o vínculo com o aluno falhou: ${erro.response?.data?.message || erro.message}`);
+      error.profileSaved = true;
+      throw error;
     }
     await refresh();
     return salvo;

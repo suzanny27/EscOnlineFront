@@ -40,7 +40,7 @@ const PROFESSOR_INICIAL = {
 };
 
 const RESPONSAVEL_INICIAL = {
-  nomeCompleto: '', cpf: '', telefone: '', email: '', parentesco: 'Mãe', alunoVinculado: '',
+  nomeCompleto: '', cpf: '', telefone: '', email: '', senha: '', parentesco: 'Mãe', alunoVinculado: '',
   endereco: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '', cep: '', observacoes: '',
 };
 
@@ -117,7 +117,10 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
     if (!professorForm.dataNascimento) next.dataNascimento = 'Informe a data de nascimento.';
     if (!professorForm.cpf.trim()) next.cpf = 'Informe o CPF do professor.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(professorForm.email.trim())) next.email = 'Informe um e-mail válido para acesso.';
-    if (professorForm.senha.length < 8) next.senha = 'A senha deve ter pelo menos 8 caracteres.';
+    const senhaProfessorLength = Array.from(professorForm.senha).length;
+    if (senhaProfessorLength < 12) next.senha = 'A senha deve ter pelo menos 12 caracteres.';
+    else if (senhaProfessorLength > 72) next.senha = 'A senha deve ter no máximo 72 caracteres.';
+    else if (utf8ByteLength(professorForm.senha) > 72) next.senha = 'A senha excede o limite aceito pelo servidor.';
     if (professorForm.confirmarSenha !== professorForm.senha) next.confirmarSenha = 'As senhas não conferem.';
     if (!professorForm.areaAtuacao.trim()) next.areaAtuacao = 'Informe a área de atuação.';
     if (!professorForm.disciplinas.trim()) next.disciplinas = 'Informe ao menos uma disciplina.';
@@ -130,6 +133,11 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
     const next = {};
     if (!responsavelForm.nomeCompleto.trim()) next.nomeCompleto = 'Informe o nome completo.';
     if (!responsavelForm.cpf.trim()) next.cpf = 'Informe o CPF.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(responsavelForm.email.trim())) next.email = 'Informe um e-mail válido para acesso.';
+    const senhaResponsavelLength = Array.from(responsavelForm.senha).length;
+    if (senhaResponsavelLength < 12) next.senha = 'A senha deve ter pelo menos 12 caracteres.';
+    else if (senhaResponsavelLength > 72) next.senha = 'A senha deve ter no máximo 72 caracteres.';
+    else if (utf8ByteLength(responsavelForm.senha) > 72) next.senha = 'A senha excede o limite aceito pelo servidor.';
     if (!responsavelForm.alunoVinculado.trim()) next.alunoVinculado = 'Informe o nome do aluno vinculado.';
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -158,7 +166,7 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
         if (typeof error.retryAccount === 'function') {
           setRetryAccount(() => error.retryAccount);
         }
-        setSaveError(safeErrorMessage(error, [alunoForm.senha, professorForm.senha, professorForm.confirmarSenha]));
+        setSaveError(safeErrorMessage(error, [alunoForm.senha, professorForm.senha, professorForm.confirmarSenha, responsavelForm.senha]));
         setSaving(false);
         return;
       }
@@ -171,7 +179,7 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
         if (error.profileSaved) {
           setProfessorForm((current) => ({ ...current, senha: '', confirmarSenha: '' }));
         }
-        setSaveError(safeErrorMessage(error, [alunoForm.senha, professorForm.senha, professorForm.confirmarSenha]));
+        setSaveError(safeErrorMessage(error, [alunoForm.senha, professorForm.senha, professorForm.confirmarSenha, responsavelForm.senha]));
         setSaving(false);
         return;
       }
@@ -181,7 +189,10 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
       try {
         await onSaveResponsavel({ ...responsavelForm });
       } catch (error) {
-        setSaveError(safeErrorMessage(error, [alunoForm.senha, professorForm.senha, professorForm.confirmarSenha]));
+        if (error.profileSaved) {
+          setResponsavelForm((current) => ({ ...current, senha: '' }));
+        }
+        setSaveError(safeErrorMessage(error, [alunoForm.senha, professorForm.senha, professorForm.confirmarSenha, responsavelForm.senha]));
         setSaving(false);
         return;
       }
@@ -191,13 +202,14 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
       try {
         await onSaveFuncionario({ ...funcionarioForm });
       } catch (error) {
-        setSaveError(safeErrorMessage(error, [alunoForm.senha, professorForm.senha, professorForm.confirmarSenha]));
+        setSaveError(safeErrorMessage(error, [alunoForm.senha, professorForm.senha, professorForm.confirmarSenha, responsavelForm.senha]));
         setSaving(false);
         return;
       }
     }
     if (tipo === 'aluno') setAlunoForm(ALUNO_INICIAL);
     else if (tipo === 'professor') setProfessorForm(PROFESSOR_INICIAL);
+    else if (tipo === 'responsavel') setResponsavelForm(RESPONSAVEL_INICIAL);
     setSaved(true);
     setSaving(false);
     setTimeout(onClose, 800);
@@ -214,7 +226,7 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
       setSaved(true);
       setTimeout(onClose, 800);
     } catch (error) {
-      setSaveError(safeErrorMessage(error, [alunoForm.senha, professorForm.senha, professorForm.confirmarSenha]));
+      setSaveError(safeErrorMessage(error, [alunoForm.senha, professorForm.senha, professorForm.confirmarSenha, responsavelForm.senha]));
     } finally {
       setRetryingAccount(false);
     }
@@ -419,12 +431,12 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
                   <input type="email" autoComplete="username" required value={professorForm.email} onChange={(e) => updateProfessor({ email: e.target.value })} className={inputCls(errors.email)} />
                 </Field>
                 <Field label="Senha" error={errors.senha} required>
-                  <input type="password" autoComplete="new-password" minLength={8} required value={professorForm.senha} onChange={(e) => updateProfessor({ senha: e.target.value })} className={inputCls(errors.senha)} />
+                  <input type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={professorForm.senha} onChange={(e) => updateProfessor({ senha: e.target.value })} className={inputCls(errors.senha)} />
                 </Field>
                 <Field label="Confirmar senha" error={errors.confirmarSenha} required>
-                  <input type="password" autoComplete="new-password" minLength={8} required value={professorForm.confirmarSenha} onChange={(e) => updateProfessor({ confirmarSenha: e.target.value })} className={inputCls(errors.confirmarSenha)} />
+                  <input type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={professorForm.confirmarSenha} onChange={(e) => updateProfessor({ confirmarSenha: e.target.value })} className={inputCls(errors.confirmarSenha)} />
                 </Field>
-                <p className="text-xs text-slate-500 sm:col-span-2">A senha deve ter pelo menos 8 caracteres.</p>
+                <p className="text-xs text-slate-500 sm:col-span-2">A senha deve ter de 12 a 72 caracteres.</p>
                 <Field label="Telefone"><input type="text" value={professorForm.telefone} onChange={(e) => updateProfessor({ telefone: e.target.value })} placeholder="(85) 90000-0000" className="input" /></Field>
               </div>
             </FormSection>
@@ -511,7 +523,13 @@ export default function NovoCadastroModal({ onClose, onSaveAluno, onSaveProfesso
                 </Field>
                 <Field label="CPF" error={errors.cpf} required><input type="text" value={responsavelForm.cpf} onChange={(e) => updateResponsavel({ cpf: e.target.value })} className={inputCls(errors.cpf)} /></Field>
                 <Field label="Telefone"><input type="text" value={responsavelForm.telefone} onChange={(e) => updateResponsavel({ telefone: e.target.value })} className="input" /></Field>
-                <Field label="E-mail" span2><input type="email" value={responsavelForm.email} onChange={(e) => updateResponsavel({ email: e.target.value })} className="input" /></Field>
+                <Field label="E-mail de acesso" error={errors.email} required span2>
+                  <input type="email" autoComplete="username" required value={responsavelForm.email} onChange={(e) => updateResponsavel({ email: e.target.value })} className={inputCls(errors.email)} />
+                </Field>
+                <Field label="Senha" error={errors.senha} required span2>
+                  <input type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={responsavelForm.senha} onChange={(e) => updateResponsavel({ senha: e.target.value })} className={inputCls(errors.senha)} />
+                </Field>
+                <p className="text-xs text-slate-500 sm:col-span-2">A senha deve ter de 12 a 72 caracteres.</p>
               </div>
             </FormSection>
             <FormSection title="Vínculo">
