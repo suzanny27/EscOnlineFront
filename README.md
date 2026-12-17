@@ -1,13 +1,15 @@
 ESC Online — Frontend
 
 Sistema web escolar para gerenciamento e acompanhamento de informações acadêmicas, reunindo o acesso de alunos, responsáveis, professores e gestão escolar em uma única interface.
+
 🔗 Aplicação online: esconlinefront-school-portal.vercel.app
 
 Perfis de acesso
 
 O acesso às telas e funcionalidades é controlado por autenticação JWT e dividido de acordo com o perfil do usuário:
 
-Perfil	O que pode acessar
+Perfil:	O que pode acessar
+
 Aluno
 	Dados pessoais, boletim por bimestre, frequência escolar, calendário e envio/consulta de atestados.
 Responsável
